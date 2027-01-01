@@ -35,6 +35,11 @@ body.light .desc.hot{color:#b97a12}
   padding:11px 4px;font-size:13.5px;cursor:pointer;white-space:nowrap}
 .btn:hover{background:rgba(127,150,200,.28)}
 .btn.add{background:linear-gradient(145deg,#22b573,#15965e);color:#fff;font-weight:700}
+.btn.gear{flex:none;width:47px;font-size:19px;line-height:1}
+.menu.settings{background:#1d2b4a;color:#fff;border:1px solid rgba(96,165,250,.4);min-width:248px}
+.menu.settings button:hover{background:rgba(96,165,250,.18)}
+body.light .menu.settings{background:#fff;color:#16233f;border-color:#d7e0f2}
+body.light .menu.settings button:hover{background:#eef2fb}
 main{flex:1;display:flex;flex-direction:column;min-width:0;
   background:radial-gradient(ellipse 700px 320px at 85% -6%,rgba(37,99,235,.13),transparent 65%),#f6f5f2}
 .top{height:72px;flex:none;background:rgba(255,255,255,.9);border-bottom:1px solid #e8e5de;
@@ -86,14 +91,8 @@ main{flex:1;display:flex;flex-direction:column;min-width:0;
   <div class="foot">
     <button class="btn" id="home">Beranda</button>
     <button class="btn" id="reload">Muat ulang</button>
-    <button class="btn" id="broadcastBtn">Broadcast</button>
     <button class="btn add" id="add">+ Akun</button>
-  </div>
-  <div class="foot">
-    <button class="btn" id="themeBtn">Tema terang</button>
-    <button class="btn" id="shortcutBtn">Pintasan desktop</button>
-    <button class="btn" id="exportBtn">Cadangan</button>
-    <button class="btn" id="importBtn">Impor</button>
+    <button class="btn gear" id="settingsBtn" title="Pengaturan" aria-label="Pengaturan">&#9881;</button>
   </div>
 </aside>
 <main>
@@ -137,7 +136,6 @@ function loading() { const l = $('loading'); l.style.display = 'block';
   setTimeout(() => l.style.display = 'none', 1600); }
 function render() {
   document.body.className = state.theme === 'light' ? 'light' : '';
-  $('themeBtn').textContent = state.theme === 'dark' ? 'Tema terang' : 'Tema gelap';
   const waiting = state.accounts.filter(a => (state.statusMap[a.id] || {}).state === 'approval').length;
   $('summary').textContent = state.accounts.length + ' divisi' + (waiting ? ' · ' + waiting + ' menunggu persetujuan' : '');
   const q = $('search').value.trim().toLowerCase();
@@ -192,7 +190,7 @@ function render() {
 function closeMenu() { $('menu').style.display = 'none'; }
 document.addEventListener('click', closeMenu);
 function openMenu(e, a) {
-  const menu = $('menu'); menu.innerHTML = '';
+  const menu = $('menu'); menu.innerHTML = ''; menu.className = 'menu';
   const item = (label, fn) => { const b = document.createElement('button'); b.textContent = label;
     b.onclick = ev => { ev.stopPropagation(); closeMenu(); fn(); }; menu.appendChild(b); };
   item('Edit nama akun', () => editModal('Edit nama akun', a.name, v => window.ruang.update(a.id, { name: v })));
@@ -231,20 +229,20 @@ $('search').oninput = render;
 $('home').onclick = () => { loading(); window.ruang.home(); };
 $('reload').onclick = () => { loading(); window.ruang.reload(); };
 $('add').onclick = () => editModal('Nama akun baru', '', v => window.ruang.add(v));
-$('themeBtn').onclick = () => window.ruang.toggleTheme();
-$('shortcutBtn').onclick = async () => {
+const toggleTheme = () => window.ruang.toggleTheme();
+const makeShortcut = async () => {
   const r = await window.ruang.makeShortcut();
   toast(r === 'ok' ? 'Pintasan dibuat di desktop dan menu aplikasi' : 'Pintasan hanya bisa dibuat dari file AppImage');
 };
-$('exportBtn').onclick = async () => {
+const exportSettings = async () => {
   const r = await window.ruang.exportSettings();
   if (r === 'ok') toast('Cadangan pengaturan tersimpan');
 };
-$('importBtn').onclick = async () => {
+const importSettings = async () => {
   const r = await window.ruang.importSettings();
   toast(r === 'ok' ? 'Pengaturan diimpor' : r === 'gagal' ? 'File cadangan tidak terbaca' : 'Impor dibatalkan');
 };
-$('broadcastBtn').onclick = () => {
+const openBroadcast = () => {
   const checks = state.accounts.map(a =>
     '<label class="check"><input type="checkbox" value="' + a.id + '"> ' + a.name + '</label>').join('');
   showModal('<h3>Broadcast tugas</h3>' + checks +
@@ -263,6 +261,24 @@ $('broadcastBtn').onclick = () => {
     const fail = results.filter(r => !r.ok).map(r => r.name);
     toast('Tertulis di: ' + (ok.join(', ') || 'tidak ada') + (fail.length ? ' · gagal: ' + fail.join(', ') : ''));
   };
+};
+
+$('settingsBtn').onclick = e => {
+  e.stopPropagation();
+  const menu = $('menu');
+  if (menu.style.display === 'block' && menu.classList.contains('settings')) { closeMenu(); return; }
+  menu.innerHTML = ''; menu.className = 'menu settings';
+  const item = (label, fn) => { const b = document.createElement('button'); b.textContent = label;
+    b.onclick = ev => { ev.stopPropagation(); closeMenu(); fn(); }; menu.appendChild(b); };
+  item('Broadcast', openBroadcast);
+  item(state.theme === 'dark' ? 'Tema terang' : 'Tema gelap', toggleTheme);
+  item('Pintasan desktop', makeShortcut);
+  item('Cadangan', exportSettings);
+  item('Impor', importSettings);
+  menu.style.display = 'block';
+  const r = $('settingsBtn').getBoundingClientRect();
+  menu.style.left = Math.max(12, r.right - menu.offsetWidth) + 'px';
+  menu.style.top = Math.max(12, r.top - menu.offsetHeight - 10) + 'px';
 };
 window.ruang.onState(s => { state = s; render(); });
 let updateDismissed = false;
