@@ -244,7 +244,7 @@ function render() {
     st.textContent = serviceLabel(active) + ' · ' + stateText(s.state);
     st.className = 'st' + (s.state === 'approval' ? ' hot' : '');
     $('topQuota').style.display = s.quota ? '' : 'none';
-    $('topQuota').textContent = s.quota ? 'Kuota ' + s.quota : '';
+    $('topQuota').textContent = s.quota ? 'Kuota ' + s.quota + ' terpakai' : '';
     $('topReset').style.display = s.reset ? '' : 'none';
     $('topReset').textContent = s.reset || '';
   }
