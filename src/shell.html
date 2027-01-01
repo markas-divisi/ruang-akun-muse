@@ -187,7 +187,7 @@ function accountRow(a) {
   ava.appendChild(dot);
   row.querySelector('.name').textContent = a.name;
   const desc = row.querySelector('.desc');
-  desc.textContent = stateText(s.state) + ((a.service || 'muse') === 'muse' && s.quota ? ' · ' + s.quota : '');
+  desc.textContent = stateText(s.state); // kuota hanya di pojok kanan atas room, panel bersih
   if (s.state === 'approval') desc.classList.add('hot');
   const time = row.querySelector('.time');
   time.textContent = fmtTime(s.lastActivity);
