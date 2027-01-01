@@ -210,29 +210,77 @@ function activate(id) {
   if (statusMap[id] && statusMap[id].state !== 'approval') statusMap[id].badge = '';
   layout(); sendState();
 }
-const SCRAPE = `(() => {
+const SCRAPE = `(async () => {
   const text = document.body ? document.body.innerText : '';
-  // Halaman login/kosong tidak pernah dianggap menunggu persetujuan:
-  // ada kolom kata sandi, atau tidak ada kotak pesan chat sama sekali.
   const isLogin = !!document.querySelector('input[type="password"]')
     || !document.querySelector('textarea, [contenteditable="true"]');
-  // Kartu persetujuan sungguhan punya tombol Setujui DAN Tolak yang
-  // benar-benar tampil sebagai tombol, bukan sekadar kata di teks halaman
-  // (halaman login memuat kata "izinkan/konfirmasi" sehingga pola lama palsu).
-  const buttons = Array.from(document.querySelectorAll('button, [role="button"]'))
-    .filter(el => el.offsetParent !== null || el.getClientRects().length)
-    .map(el => (el.innerText || el.textContent || '').trim().toLowerCase());
+  const btnEls = Array.from(document.querySelectorAll('button, [role="button"]'))
+    .filter(el => el.offsetParent !== null || el.getClientRects().length);
+  const buttons = btnEls.map(el => (el.innerText || el.textContent || '').trim().toLowerCase());
   const hasApprove = buttons.some(b => /^(setujui|approve|izinkan|allow)$/.test(b));
   const hasDecline = buttons.some(b => /^(tolak|decline|deny|jangan izinkan)$/.test(b));
   const approval = !isLogin && hasApprove && hasDecline;
-  const working = !isLogin && /(sedang bekerja|working|thinking|berpikir|menjalankan)/i.test(text);
-  // Angka valid adalah persen terpakai pada kartu Penggunaan
-  // ("Paket gratis ... 35% digunakan"), bukan persen pertama di halaman
-  // (itu bisa persen konteks percakapan). Tanpa pola itu, kosong saja.
+  // Sedang bekerja: tombol berhenti tampil, atau frasa status, atau
+  // indikator mengetik. Tombol berhenti adalah tanda paling pasti.
+  const stopBtn = btnEls.some(el => {
+    const label = ((el.getAttribute('aria-label') || '') + ' ' + (el.title || '') + ' ' + (el.innerText || '')).toLowerCase();
+    return /(hentikan|berhenti|stop|cancel generation|batalkan)/.test(label);
+  });
+  const typing = !!document.querySelector('[class*="typing" i], [class*="thinking" i], [data-testid*="typing" i], [aria-label*="mengetik" i], [aria-label*="typing" i]');
+  const working = !isLogin && (stopBtn || typing ||
+    /(sedang bekerja|sedang mengetik|sedang berpikir|working on|thinking|is working|menjalankan tugas)/i.test(text));
+  // Kuota: persen terpakai kartu Penggunaan. Teks itu hanya ada di
+  // halaman Penggunaan, jadi selain teks halaman, tanya data penggunaan
+  // yang sama yang dimuat situs (sumber daya jaringan halaman ini dan
+  // jalur data umum), memakai sesi login akun itu sendiri.
   const allText = document.body ? document.body.textContent : '';
-  const quotaMatch = allText.match(/(\d{1,3})\s*%\s*(?:digunakan|used)/i);
+  let quota = '';
+  const m = allText.match(/(\d{1,3})\s*%\s*(?:digunakan|used)/i);
+  if (m) quota = m[1] + '%';
+  if (!quota && window.__rkQuota && Date.now() - window.__rkQuotaAt < 60000) quota = window.__rkQuota;
+  if (!quota && !isLogin) {
+    const parse = (txt) => {
+      const mm = String(txt).match(/(\d{1,3})\s*%\s*(?:digunakan|used)/i);
+      if (mm) return mm[1] + '%';
+      try {
+        const walk = (o) => {
+          if (!o || typeof o !== 'object') return '';
+          for (const [k, v] of Object.entries(o)) {
+            if (typeof v === 'number' && /(percent|percentage|utilization|usage_ratio|used_ratio)/i.test(k)) {
+              const pct = v <= 1 ? Math.round(v * 100) : Math.round(v);
+              if (pct >= 0 && pct <= 100) return pct + '%';
+            }
+            const r = walk(v); if (r) return r;
+          }
+          return '';
+        };
+        return walk(JSON.parse(txt));
+      } catch (_) { return ''; }
+    };
+    const seen = new Set();
+    const urls = [];
+    try {
+      for (const e of performance.getEntriesByType('resource')) {
+        if (/(usage|subscription|billing|quota|allowance|credits)/i.test(e.name) && !seen.has(e.name)) {
+          seen.add(e.name); urls.push(e.name);
+        }
+      }
+    } catch (_) {}
+    for (const p of ['/api/usage','/api/subscription','/api/subscriptions','/api/billing/usage','/api/account/usage','/api/me/usage','/api/credits','/api/quota','/api/allowance','/api/subscription/status']) {
+      urls.push(location.origin + p);
+    }
+    for (const u of urls.slice(0, 14)) {
+      try {
+        const res = await fetch(u, { credentials: 'include', headers: { accept: 'application/json' } });
+        if (!res.ok) continue;
+        quota = parse(await res.text());
+        if (quota) break;
+      } catch (_) {}
+    }
+  }
+  if (quota) { window.__rkQuota = quota; window.__rkQuotaAt = Date.now(); }
   const resetMatch = allText.match(/(?:diatur ulang|reset|resets)[^\n]{0,40}/i);
-  return { approval, working, isLogin, quota: quotaMatch ? quotaMatch[1] + '%' : '', reset: resetMatch ? resetMatch[0].trim() : '' };
+  return { approval, working, isLogin, quota, reset: resetMatch ? resetMatch[0].trim() : '' };
 })()`;
 async function pollAccount(account) {
   const view = views.get(account.id);
