@@ -1,4 +1,4 @@
-const { app, BrowserWindow, WebContentsView, session, ipcMain, shell, dialog, nativeImage } = require('electron');
+const { app, BrowserWindow, WebContentsView, session, ipcMain, shell, dialog, nativeImage, nativeTheme } = require('electron');
 const fs = require('fs');
 const path = require('path');
 const os = require('os');
@@ -49,6 +49,28 @@ function normalizeAccount(a) {
   if (!out.url) out.url = SERVICES[out.service].url || HOME_URL;
   return out;
 }
+
+// Tema aplikasi diteruskan ke halaman layanan: prefers-color-scheme lewat
+// nativeTheme, plus penanda tema umum (kelas dark, data-theme, localStorage
+// theme) agar tampilan Muse ikut gelap/terang mengikuti saklar aplikasi.
+function applyThemeToView(view) {
+  if (!view || view.webContents.isDestroyed()) return;
+  const dark = settings.theme === 'dark';
+  const js = `(() => { const dark = ${dark};
+    try { localStorage.setItem('theme', dark ? 'dark' : 'light'); } catch (_) {}
+    const el = document.documentElement;
+    el.classList.toggle('dark', dark);
+    el.classList.toggle('light', !dark);
+    el.setAttribute('data-theme', dark ? 'dark' : 'light');
+    el.style.colorScheme = dark ? 'dark' : 'light';
+  })()`;
+  view.webContents.executeJavaScript(js).catch(() => {});
+}
+function applyThemeEverywhere() {
+  nativeTheme.themeSource = settings.theme === 'dark' ? 'dark' : 'light';
+  for (const view of views.values()) applyThemeToView(view);
+}
+
 const SIDEBAR = 372;
 const TOPBAR = 72;
 let win = null;
@@ -163,7 +185,7 @@ function ensureView(account) {
     }
   });
   view.webContents.on('did-navigate', () => { touch(account.id); sendState(); });
-  view.webContents.on('did-finish-load', () => { touch(account.id); pollAccount(account); });
+  view.webContents.on('did-finish-load', () => { applyThemeToView(view); touch(account.id); pollAccount(account); });
   view.webContents.on('before-input-event', (e, input) => {
     if (input.type === 'keyDown' && input.key === 'Escape' && !overlayOpen) {
       activeId = null; layout(); sendState();
@@ -299,7 +321,7 @@ ipcMain.on('home', () => {
 });
 ipcMain.on('toggle-theme', () => {
   settings.theme = settings.theme === 'dark' ? 'light' : 'dark';
-  saveConfig(); sendState();
+  saveConfig(); sendState(); applyThemeEverywhere();
 });
 ipcMain.handle('add-account', async (_e, name, service, rawUrl) => {
   const clean = String(name || '').trim().slice(0, 40);
