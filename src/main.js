@@ -3,6 +3,10 @@ const fs = require('fs');
 const path = require('path');
 const os = require('os');
 
+// Nama tampil baru Ruang Kreatif, tetapi folder data lama dipertahankan
+// persis agar akun, sesi login, dan pengaturan pengguna tetap terbawa.
+app.setName('Ruang Kreatif');
+app.setPath('userData', path.join(app.getPath('appData'), 'ruang-akun-muse'));
 const HOME_URL = 'https://muse.ai';
 const SIDEBAR = 372;
 const TOPBAR = 72;
@@ -156,7 +160,7 @@ function createWindow() {
   loadConfig(); saveConfig();
   win = new BrowserWindow({
     width: settings.window.width || 1400, height: settings.window.height || 900,
-    minWidth: 980, minHeight: 620, title: 'Ruang Akun Muse',
+    minWidth: 980, minHeight: 620, title: 'Ruang Kreatif',
     icon: path.join(__dirname, 'icon.png'),
     webPreferences: { preload: path.join(__dirname, 'preload.js'), contextIsolation: true, nodeIntegration: false }
   });
@@ -218,7 +222,7 @@ ipcMain.handle('remove-account', async (_e, id) => {
   const { response } = await dialog.showMessageBox(win, {
     type: 'warning', buttons: ['Batal', 'Hapus akun ini'], defaultId: 0, cancelId: 0,
     message: 'Hapus "' + acc.name + '" dari aplikasi?',
-    detail: 'Sesi login akun ini di aplikasi akan dihapus. Akun Muse dan datanya di server tidak terpengaruh.'
+    detail: 'Sesi login akun ini di aplikasi akan dihapus. Akun dan datanya di server tidak terpengaruh.'
   });
   if (response !== 1) return;
   const view = views.get(id);
@@ -235,7 +239,7 @@ ipcMain.handle('reset-permissions', async (_e, id) => {
 });
 ipcMain.handle('export-settings', async () => {
   const target = dialog.showSaveDialogSync(win, {
-    defaultPath: path.join(app.getPath('documents'), 'ruang-akun-muse-cadangan.json'),
+    defaultPath: path.join(app.getPath('documents'), 'ruang-kreatif-cadangan.json'),
     filters: [{ name: 'JSON', extensions: ['json'] }]
   });
   if (!target) return 'batal';
@@ -263,12 +267,12 @@ ipcMain.handle('import-settings', async () => {
 function stableAppImagePath() {
   const appImage = process.env.APPIMAGE;
   if (!appImage) return null;
-  const stable = path.join(path.dirname(appImage), 'Ruang-Akun-Muse.AppImage');
+  const stable = path.join(path.dirname(appImage), 'Ruang-Kreatif.AppImage');
   return fs.existsSync(stable) ? stable : appImage;
 }
 function shortcutIconPath() {
   const dir = path.join(os.homedir(), '.local/share/icons');
-  const target = path.join(dir, 'ruang-akun-muse.png');
+  const target = path.join(dir, 'ruang-kreatif.png');
   try {
     fs.mkdirSync(dir, { recursive: true });
     fs.writeFileSync(target, fs.readFileSync(path.join(__dirname, 'icon.png')));
@@ -278,14 +282,15 @@ function shortcutIconPath() {
 function writeShortcut() {
   const target = stableAppImagePath();
   if (!target) return 'bukan-appimage';
-  const entry = ['[Desktop Entry]', 'Type=Application', 'Name=Ruang Akun Muse',
+  const entry = ['[Desktop Entry]', 'Type=Application', 'Name=Ruang Kreatif',
     'Exec="' + target + '"', 'Icon=' + shortcutIconPath(), 'Categories=Network;', 'Terminal=false', ''].join('\n');
   const dirs = [path.join(os.homedir(), '.local/share/applications'), path.join(os.homedir(), 'Desktop')];
   for (const d of dirs) {
     try {
       fs.mkdirSync(d, { recursive: true });
-      const f = path.join(d, 'ruang-akun-muse.desktop');
+      const f = path.join(d, 'ruang-kreatif.desktop');
       fs.writeFileSync(f, entry); fs.chmodSync(f, 0o755);
+      try { fs.unlinkSync(path.join(d, 'ruang-akun-muse.desktop')); } catch (_) {}
     } catch (_) {}
   }
   return 'ok';
@@ -296,11 +301,29 @@ function repairShortcuts() {
   if (!process.env.APPIMAGE) return;
   const dirs = [path.join(os.homedir(), '.local/share/applications'), path.join(os.homedir(), 'Desktop')];
   for (const d of dirs) {
-    const f = path.join(d, 'ruang-akun-muse.desktop');
     try {
-      if (fs.existsSync(f) && /Ruang-Akun-Muse-\d+\.\d+\.\d+\.AppImage/.test(fs.readFileSync(f, 'utf8'))) writeShortcut();
+      const old = path.join(d, 'ruang-akun-muse.desktop');
+      const cur = path.join(d, 'ruang-kreatif.desktop');
+      const stale = (fs.existsSync(old)) ||
+        (fs.existsSync(cur) && /Ruang-Akun-Muse/.test(fs.readFileSync(cur, 'utf8')));
+      if (stale) { writeShortcut(); try { fs.unlinkSync(old); } catch (_) {} }
     } catch (_) {}
   }
+}
+// Sesudah pembaruan dari nama lama, file aplikasi yang sedang berjalan
+// diganti namanya menjadi nama stabil baru di folder yang sama, sehingga
+// hanya ada satu file aplikasi dan namanya Ruang-Kreatif.AppImage.
+function ensureStableFileName() {
+  const appImage = process.env.APPIMAGE;
+  if (!appImage || path.basename(appImage) === 'Ruang-Kreatif.AppImage') return;
+  const target = path.join(path.dirname(appImage), 'Ruang-Kreatif.AppImage');
+  try {
+    if (!fs.existsSync(target)) {
+      fs.renameSync(appImage, target);
+      fs.chmodSync(target, 0o755);
+      process.env.APPIMAGE = target;
+    }
+  } catch (_) {}
 }
 ipcMain.handle('make-shortcut', async () => writeShortcut());
 ipcMain.handle('broadcast', async (_e, ids, text) => {
@@ -361,5 +384,5 @@ ipcMain.on('install-update', () => {
   if (autoUpdater) autoUpdater.quitAndInstall(false, true);
 });
 
-app.whenReady().then(() => { createWindow(); repairShortcuts(); setupAutoUpdate(); });
+app.whenReady().then(() => { ensureStableFileName(); createWindow(); repairShortcuts(); setupAutoUpdate(); });
 app.on('window-all-closed', () => app.quit());
