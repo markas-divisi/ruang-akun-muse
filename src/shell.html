@@ -85,7 +85,7 @@ main{flex:1;display:flex;flex-direction:column;min-width:0;
 </style></head><body>
 <aside>
   <div class="head"><div class="logo">M</div>
-    <div><h1>Ruang Akun Muse</h1><p id="summary">Memuat akun…</p></div></div>
+    <div><h1>Ruang Kreatif</h1><p id="summary">Memuat akun…</p></div></div>
   <input class="search" id="search" placeholder="Cari akun…">
   <div id="list"></div>
   <div class="foot">
@@ -106,7 +106,7 @@ main{flex:1;display:flex;flex-direction:column;min-width:0;
   </div>
   <div class="empty" id="empty">
     <div class="big">M</div>
-    <h2>Ruang Akun Muse</h2>
+    <h2>Ruang Kreatif</h2>
     <p>Pilih satu akun di sebelah kiri untuk membuka room chat-nya.<br>
     Lencana kuning berarti akun menunggu persetujuanmu,<br>
     lencana hijau berarti ada hasil baru yang belum kamu lihat.</p>
@@ -247,7 +247,7 @@ const openBroadcast = () => {
     '<label class="check"><input type="checkbox" value="' + a.id + '"> ' + a.name + '</label>').join('');
   showModal('<h3>Broadcast tugas</h3>' + checks +
     '<textarea id="bcText" placeholder="Tulis tugas yang sama untuk akun terpilih…" style="margin-top:12px"></textarea>' +
-    '<p style="font-size:13px;color:#6d6d7a;margin-top:10px;line-height:1.6">Pratinjau: teks ini akan ditulis ke kotak pesan tiap akun terpilih. Periksa dulu, lalu tekan Kirim. Kamu tetap bisa memeriksa tiap akun sebelum pesannya benar-benar terkirim di Muse.</p>' +
+    '<p style="font-size:13px;color:#6d6d7a;margin-top:10px;line-height:1.6">Pratinjau: teks ini akan ditulis ke kotak pesan tiap akun terpilih. Periksa dulu, lalu tekan Kirim. Kamu tetap bisa memeriksa tiap akun sebelum pesannya benar-benar terkirim di akun itu.</p>' +
     '<div class="row"><button class="ghost" id="cancelBtn">Batal</button>' +
     '<button class="primary" id="sendBtn">Kirim ke akun terpilih</button></div>');
   $('cancelBtn').onclick = hideModal;
