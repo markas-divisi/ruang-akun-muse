@@ -257,11 +257,29 @@ ipcMain.handle('import-settings', async () => {
   } catch (_) {}
   return 'gagal';
 });
-ipcMain.handle('make-shortcut', async () => {
+// Path file aplikasi yang stabil: nama tanpa nomor versi di folder yang
+// sama. Pembaruan menimpa file ini, jadi pintasan desktop yang menunjuk
+// ke sini selalu menjalankan versi terbaru tanpa dibuat ulang.
+function stableAppImagePath() {
   const appImage = process.env.APPIMAGE;
-  if (!appImage) return 'bukan-appimage';
+  if (!appImage) return null;
+  const stable = path.join(path.dirname(appImage), 'Ruang-Akun-Muse.AppImage');
+  return fs.existsSync(stable) ? stable : appImage;
+}
+function shortcutIconPath() {
+  const dir = path.join(os.homedir(), '.local/share/icons');
+  const target = path.join(dir, 'ruang-akun-muse.png');
+  try {
+    fs.mkdirSync(dir, { recursive: true });
+    fs.writeFileSync(target, fs.readFileSync(path.join(__dirname, 'icon.png')));
+    return target;
+  } catch (_) { return 'applications-internet'; }
+}
+function writeShortcut() {
+  const target = stableAppImagePath();
+  if (!target) return 'bukan-appimage';
   const entry = ['[Desktop Entry]', 'Type=Application', 'Name=Ruang Akun Muse',
-    'Exec="' + appImage + '"', 'Icon=applications-internet', 'Categories=Network;', 'Terminal=false', ''].join('\n');
+    'Exec="' + target + '"', 'Icon=' + shortcutIconPath(), 'Categories=Network;', 'Terminal=false', ''].join('\n');
   const dirs = [path.join(os.homedir(), '.local/share/applications'), path.join(os.homedir(), 'Desktop')];
   for (const d of dirs) {
     try {
@@ -271,7 +289,20 @@ ipcMain.handle('make-shortcut', async () => {
     } catch (_) {}
   }
   return 'ok';
-});
+}
+// Perbaiki pintasan lama yang masih menunjuk nama file berversi, agar
+// sesudah pembaruan pintasan desktop tetap menjalankan versi terbaru.
+function repairShortcuts() {
+  if (!process.env.APPIMAGE) return;
+  const dirs = [path.join(os.homedir(), '.local/share/applications'), path.join(os.homedir(), 'Desktop')];
+  for (const d of dirs) {
+    const f = path.join(d, 'ruang-akun-muse.desktop');
+    try {
+      if (fs.existsSync(f) && /Ruang-Akun-Muse-\d+\.\d+\.\d+\.AppImage/.test(fs.readFileSync(f, 'utf8'))) writeShortcut();
+    } catch (_) {}
+  }
+}
+ipcMain.handle('make-shortcut', async () => writeShortcut());
 ipcMain.handle('broadcast', async (_e, ids, text) => {
   const results = [];
   for (const id of ids) {
@@ -330,5 +361,5 @@ ipcMain.on('install-update', () => {
   if (autoUpdater) autoUpdater.quitAndInstall(false, true);
 });
 
-app.whenReady().then(() => { createWindow(); setupAutoUpdate(); });
+app.whenReady().then(() => { createWindow(); repairShortcuts(); setupAutoUpdate(); });
 app.on('window-all-closed', () => app.quit());
