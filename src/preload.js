@@ -16,5 +16,13 @@ contextBridge.exposeInMainWorld('ruang', {
   makeShortcut: () => ipcRenderer.invoke('make-shortcut'),
   broadcast: (ids, text) => ipcRenderer.invoke('broadcast', ids, text),
   onUpdateStatus: (fn) => ipcRenderer.on('update-status', (_e, s) => fn(s)),
-  installUpdate: () => ipcRenderer.send('install-update')
+  installUpdate: () => ipcRenderer.send('install-update'),
+  deactivate: () => ipcRenderer.send('deactivate'),
+  overlay: (open) => ipcRenderer.send('overlay', open),
+  setSidebar: (w) => ipcRenderer.send('set-sidebar', w),
+  setIconSize: (size) => ipcRenderer.send('set-icon-size', size),
+  reloadAll: () => ipcRenderer.send('reload-all'),
+  checkUpdate: () => ipcRenderer.send('check-update'),
+  logout: (id) => ipcRenderer.invoke('logout-account', id),
+  clearData: (id) => ipcRenderer.invoke('clear-account-data', id)
 });
