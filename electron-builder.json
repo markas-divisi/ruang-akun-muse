@@ -1,0 +1,1 @@
+{"appId":"id.ruangakunmuse.app","productName":"Ruang Akun Muse","directories":{"output":"dist","buildResources":"build"},"files":["src/**","package.json"],"linux":{"target":["AppImage"],"category":"Utility","icon":"build/icon.png","artifactName":"Ruang-Akun-Muse-${version}.${ext}"},"publish":[{"provider":"github","owner":"markas-divisi","repo":"ruang-akun-muse"}]}
