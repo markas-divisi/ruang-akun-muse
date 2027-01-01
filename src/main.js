@@ -12,6 +12,8 @@ const HOME_URL = 'https://muse.ai';
 // resmi layanannya di sesi login terpisah; kata sandi tidak disimpan
 // aplikasi. Navigasi di domain layanan + halaman login terkait tetap di
 // dalam aplikasi, tautan keluar lain dibuka di browser bawaan.
+const SERVICE_COLORS = { muse:'#7c3aed', gemini:'#4285f4', claude:'#d97757', chatgpt:'#10a37f' };
+const OTHER_COLORS = ['#0e9594','#d64570','#e07b24','#2563eb','#b8860b','#5b8c5a'];
 const SERVICES = {
   muse:    { label: 'Muse',    url: 'https://muse.ai',
              hosts: ['muse.ai', 'meta.com', 'facebook.com'] },
@@ -53,17 +55,13 @@ let win = null;
 let views = new Map();
 let accounts = [];
 let activeId = null;
-let settings = { theme: 'dark', window: { width: 1400, height: 900 }, permissions: {} };
+let settings = { theme: 'light', window: { width: 1400, height: 900 }, permissions: {}, sidebar: 372, iconSize: 'sedang' };
+let overlayOpen = false;
 let statusMap = {};
 
 const DEFAULT_ACCOUNTS = [
-  { id: 'jejak-atsar', name: 'Jejak Atsar', color: '#1f9d72', icon: 'J', zoom: 1 },
-  { id: 'serabutan', name: 'Serabutan', color: '#2563eb', icon: 'S', zoom: 1 },
-  { id: 'non-teks', name: 'Non Teks', color: '#2b7de0', icon: 'N', zoom: 1 },
-  { id: 'youtube-sound-alam', name: 'Youtube Sound Alam', color: '#0e9594', icon: 'Y', zoom: 1 },
-  { id: 'microstok', name: 'Microstok', color: '#d64570', icon: 'M', zoom: 1 },
-  { id: 'website', name: 'Website', color: '#e07b24', icon: 'W', zoom: 1 },
-  { id: 'konten-3d', name: 'Konten 3D', color: '#5b8c5a', icon: '3', zoom: 1 }
+  { id: 'no-name-1', name: 'No Name', service: 'muse', color: SERVICE_COLORS.muse, icon: 'N', zoom: 1 },
+  { id: 'no-name-2', name: 'No Name', service: 'muse', color: SERVICE_COLORS.muse, icon: 'N', zoom: 1 }
 ];
 
 function configPath() { return path.join(app.getPath('userData'), 'accounts.json'); }
@@ -74,6 +72,13 @@ function loadConfig() {
     if (data.settings) settings = Object.assign(settings, data.settings);
   } catch (_) {}
   if (!accounts.length) accounts = DEFAULT_ACCOUNTS.slice();
+  // Migrasi sekali: akun bawaan lama yang belum pernah dipakai diganti
+  // dua No Name agar pengguna login dan menata namanya sendiri.
+  const oldNames = ['Hub Hesoyam','Divisi','Thehunter','Kuliahonline','Jejak Atsar','Serabutan','Non Teks','Youtube Sound Alam','Microstok','Website','Konten 3D'];
+  if (!settings.noNameMigrated && accounts.length && accounts.every(a => oldNames.includes(a.name))) {
+    accounts = DEFAULT_ACCOUNTS.slice();
+  }
+  settings.noNameMigrated = true;
   accounts = accounts.map(normalizeAccount);
 }
 function saveConfig() {
@@ -104,14 +109,15 @@ function iconDataUrl(account) {
 function sendState() {
   if (!win) return;
   const accountsOut = orderedAccounts().map(a => Object.assign({}, a, { iconImg: iconDataUrl(a) }));
-  win.webContents.send('state', { accounts: accountsOut, activeId, theme: settings.theme, statusMap });
+  win.webContents.send('state', { accounts: accountsOut, activeId, theme: settings.theme, statusMap, version: app.getVersion(), iconSize: settings.iconSize || 'sedang', sidebar: settings.sidebar || 372 });
 }
 function layout() {
   if (!win) return;
   const [w, h] = win.getContentSize();
+  const sb = settings.sidebar || SIDEBAR;
   for (const [id, view] of views) {
-    view.setBounds({ x: SIDEBAR, y: TOPBAR, width: Math.max(200, w - SIDEBAR), height: Math.max(200, h - TOPBAR) });
-    view.setVisible(id === activeId);
+    view.setBounds({ x: sb, y: TOPBAR, width: Math.max(200, w - sb), height: Math.max(200, h - TOPBAR) });
+    view.setVisible(id === activeId && !overlayOpen);
   }
 }
 function touch(id) {
@@ -158,6 +164,17 @@ function ensureView(account) {
   });
   view.webContents.on('did-navigate', () => { touch(account.id); sendState(); });
   view.webContents.on('did-finish-load', () => { touch(account.id); pollAccount(account); });
+  view.webContents.on('before-input-event', (e, input) => {
+    if (input.type === 'keyDown' && input.key === 'Escape' && !overlayOpen) {
+      activeId = null; layout(); sendState();
+      if (win) win.webContents.focus();
+    }
+  });
+  view.webContents.on('zoom-changed', (_e, direction) => {
+    const acc = accounts.find(a => a.id === account.id); if (!acc) return;
+    acc.zoom = Math.min(1.6, Math.max(0.6, (acc.zoom || 1) + (direction === 'in' ? 0.1 : -0.1)));
+    view.webContents.setZoomFactor(acc.zoom); saveConfig();
+  });
   view.webContents.loadURL(accountUrl(account));
   win.contentView.addChildView(view);
   views.set(account.id, view);
@@ -189,7 +206,7 @@ const SCRAPE = `(() => {
   const working = !isLogin && /(sedang bekerja|working|thinking|berpikir|menjalankan)/i.test(text);
   const quotaMatch = text.match(/(\\d{1,3})\\s*%/);
   const resetMatch = text.match(/reset[^\\n]{0,40}/i);
-  return { approval, working, quota: quotaMatch ? quotaMatch[1] + '%' : '', reset: resetMatch ? resetMatch[0].trim() : '' };
+  return { approval, working, isLogin, quota: quotaMatch ? quotaMatch[1] + '%' : '', reset: resetMatch ? resetMatch[0].trim() : '' };
 })()`;
 async function pollAccount(account) {
   const view = views.get(account.id);
@@ -198,14 +215,25 @@ async function pollAccount(account) {
   // lain hanya status dasar jujur, tanpa tanda yang bisa palsu.
   if ((account.service || 'muse') !== 'muse') {
     const prev = statusMap[account.id] || {};
-    statusMap[account.id] = { state: 'idle', badge: '', quota: '', reset: '',
+    let st = prev.state || 'idle';
+    try {
+      const r = await view.webContents.executeJavaScript(`(() => {
+        const pw = !!document.querySelector('input[type="password"]');
+        const loginUrl = /login|signin|sign-in|auth/i.test(location.href);
+        const box = !!document.querySelector('textarea, [contenteditable="true"]');
+        return { isLogin: pw || (loginUrl && !box) };
+      })()`, true);
+      st = r.isLogin ? 'login' : 'idle';
+    } catch (_) {}
+    statusMap[account.id] = { state: st, badge: '', quota: '', reset: '',
       lastActivity: prev.lastActivity || Date.now() };
+    if (st !== prev.state) sendState();
     return;
   }
   try {
     const r = await view.webContents.executeJavaScript(SCRAPE, true);
     const prev = statusMap[account.id] || { state: 'idle', badge: '', lastActivity: Date.now() };
-    const state = r.approval ? 'approval' : r.working ? 'working' : prev.state === 'working' ? 'done' : 'idle';
+    const state = r.isLogin ? 'login' : r.approval ? 'approval' : r.working ? 'working' : prev.state === 'working' ? 'done' : 'idle';
     let badge = prev.badge || '';
     if (state === 'approval') badge = '!';
     else if (state === 'done' && account.id !== activeId) badge = String((parseInt(badge) || 0) + 1);
@@ -246,6 +274,10 @@ function createWindow() {
     layout();
     if (process.env.RUANG_SCREENSHOT) {
       setTimeout(async () => {
+        if (process.env.RUANG_SCREENSHOT_JS) {
+          try { await win.webContents.executeJavaScript(process.env.RUANG_SCREENSHOT_JS, true); } catch (_) {}
+          await new Promise(r => setTimeout(r, 700));
+        }
         const img = await win.webContents.capturePage();
         fs.writeFileSync(process.env.RUANG_SCREENSHOT, img.toPNG());
         app.quit();
@@ -282,10 +314,8 @@ ipcMain.handle('add-account', async (_e, name, service, rawUrl) => {
     } catch (_) { return 'alamat-tidak-valid'; }
   }
   const id = 'akun-' + Date.now().toString(36);
-  const colors = ['#2563eb', '#1f9d72', '#e07b24', '#d64570', '#0e9594', '#7c5cff'];
-  const svcColors = { gemini: '#4285f4', claude: '#d97757', chatgpt: '#10a37f' };
   accounts.push({ id, name: clean, service: svcKey, url,
-    color: svcColors[svcKey] || colors[accounts.length % colors.length],
+    color: SERVICE_COLORS[svcKey] || OTHER_COLORS[accounts.filter(a=>a.service==='lainnya').length % OTHER_COLORS.length],
     icon: clean.charAt(0).toUpperCase(), zoom: 1 });
   saveConfig(); ensureView(accounts[accounts.length - 1]); activate(id);
   return 'ok';
@@ -293,7 +323,23 @@ ipcMain.handle('add-account', async (_e, name, service, rawUrl) => {
 ipcMain.handle('update-account', async (_e, id, patch) => {
   const acc = accounts.find(a => a.id === id);
   if (!acc) return;
-  if (patch.name) acc.name = String(patch.name).trim().slice(0, 40) || acc.name;
+  if (patch.name) { acc.name = String(patch.name).trim().slice(0, 40) || acc.name;
+    if (!acc.iconImage) acc.icon = acc.name.charAt(0).toUpperCase(); }
+  if (patch.service && SERVICES[patch.service]) {
+    acc.service = patch.service;
+    let url = SERVICES[patch.service].url;
+    if (patch.service === 'lainnya') {
+      let input = String(patch.url || '').trim();
+      if (!input) return 'alamat-kosong';
+      if (!/^https?:\/\//i.test(input)) input = 'https://' + input;
+      try { const u = new URL(input); if (!u.hostname.includes('.')) return 'alamat-tidak-valid'; url = u.href; }
+      catch (_) { return 'alamat-tidak-valid'; }
+    }
+    acc.url = url;
+    acc.color = SERVICE_COLORS[patch.service] || OTHER_COLORS[accounts.filter(a=>a.service==='lainnya').length % OTHER_COLORS.length];
+    delete statusMap[id];
+    const v = views.get(id); if (v) v.webContents.loadURL(url);
+  }
   if (patch.color) acc.color = patch.color;
   if (patch.icon) {
     acc.icon = String(patch.icon).trim().slice(0, 2) || acc.icon;
@@ -450,6 +496,45 @@ function ensureStableFileName() {
     }
   } catch (_) {}
 }
+ipcMain.on('deactivate', () => { activeId = null; layout(); sendState(); });
+ipcMain.on('overlay', (_e, open) => { overlayOpen = !!open; layout(); });
+ipcMain.on('set-sidebar', (_e, w) => { settings.sidebar = Math.min(520, Math.max(280, Math.round(w))); saveConfig(); layout(); });
+ipcMain.on('set-icon-size', (_e, size) => { settings.iconSize = ['kecil','sedang','besar'].includes(size) ? size : 'sedang'; saveConfig(); sendState(); });
+ipcMain.on('reload-all', () => { for (const v of views.values()) v.webContents.reload(); });
+ipcMain.on('check-update', () => {
+  if (!app.isPackaged || !autoUpdater) { sendUpdateStatus({ state: 'none' }); return; }
+  sendUpdateStatus({ state: 'checking' });
+  autoUpdater.checkForUpdates().catch(() => sendUpdateStatus({ state: 'error' }));
+});
+ipcMain.handle('logout-account', async (_e, id) => {
+  const acc = accounts.find(a => a.id === id); if (!acc) return;
+  const { response } = await dialog.showMessageBox(win, {
+    type: 'question', buttons: ['Batal', 'Keluar dari akun ini'], defaultId: 0, cancelId: 0,
+    message: 'Keluar dari "' + acc.name + '"?',
+    detail: 'Sesi login akun ini di aplikasi dihapus, akunnya tetap ada di daftar. Login lagi seperti biasa untuk masuk kembali.'
+  });
+  if (response !== 1) return;
+  await session.fromPartition('persist:akun-' + id).clearStorageData();
+  delete statusMap[id];
+  const v = views.get(id); if (v) v.webContents.loadURL(accountUrl(acc));
+  sendState();
+});
+ipcMain.handle('clear-account-data', async (_e, id) => {
+  const acc = accounts.find(a => a.id === id); if (!acc) return;
+  const { response } = await dialog.showMessageBox(win, {
+    type: 'warning', buttons: ['Batal', 'Hapus data akun ini'], defaultId: 0, cancelId: 0,
+    message: 'Hapus semua data "' + acc.name + '" di aplikasi?',
+    detail: 'Sesi login, cache, dan foto ikon akun ini dihapus bersih seperti baru. Akunnya tetap ada di daftar, akun lain tidak terpengaruh.'
+  });
+  if (response !== 1) return;
+  const ses = session.fromPartition('persist:akun-' + id);
+  await ses.clearStorageData(); await ses.clearCache();
+  delete acc.iconImage; delete iconCache[id]; delete statusMap[id];
+  try { fs.unlinkSync(path.join(app.getPath('userData'), 'icons', id + '.png')); } catch (_) {}
+  saveConfig();
+  const v = views.get(id); if (v) v.webContents.loadURL(accountUrl(acc));
+  sendState();
+});
 ipcMain.handle('make-shortcut', async () => writeShortcut());
 ipcMain.handle('broadcast', async (_e, ids, text) => {
   const results = [];
