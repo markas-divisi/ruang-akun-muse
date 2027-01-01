@@ -16,9 +16,10 @@ body.light aside{background:linear-gradient(175deg,#eef2fb,#e3ebfa);color:#16233
 .acc:hover{background:rgba(96,165,250,.12)}
 .acc.active{background:linear-gradient(90deg,rgba(37,99,235,.34),rgba(37,99,235,.12));
   box-shadow:inset 0 0 0 1px rgba(96,165,250,.55)}
-.ava{position:relative;width:50px;height:50px;border-radius:16px;color:#fff;flex:none;
+.ava img.ph{position:absolute;inset:0;width:100%;height:100%;object-fit:cover;border-radius:inherit}
+.ava{position:relative;overflow:visible;width:50px;height:50px;border-radius:16px;color:#fff;flex:none;
   display:flex;align-items:center;justify-content:center;font-size:21px;font-weight:800}
-.dot{position:absolute;right:-3px;bottom:-3px;width:13px;height:13px;border-radius:50%;border:3px solid #101828}
+.dot{z-index:2;position:absolute;right:-3px;bottom:-3px;width:13px;height:13px;border-radius:50%;border:3px solid #101828}
 body.light .dot{border-color:#e8eefb}
 .mid{flex:1;min-width:0}
 .name{font-size:15.5px;font-weight:700;white-space:nowrap;overflow:hidden;text-overflow:ellipsis}
@@ -65,11 +66,13 @@ main{flex:1;display:flex;flex-direction:column;min-width:0;
 .modal{position:fixed;inset:0;background:rgba(16,20,32,.5);display:none;align-items:center;justify-content:center;z-index:60}
 .card{background:#fff;border-radius:18px;padding:26px;width:520px;max-width:92vw;max-height:88vh;overflow:auto}
 .card h3{font-size:18px;margin-bottom:14px}
-.card input[type=text],.card textarea{width:100%;border:1px solid #ddd9cf;border-radius:11px;padding:11px 13px;font-size:14.5px}
+.card input[type=text],.card textarea,.card select{width:100%;border:1px solid #ddd9cf;border-radius:11px;padding:11px 13px;font-size:14.5px}
 .card textarea{height:110px;resize:vertical}
 .card .row{display:flex;gap:10px;margin-top:18px;justify-content:flex-end}
 .card .row button{border:0;border-radius:999px;padding:11px 22px;font-size:14px;cursor:pointer}
 .primary{background:#2563eb;color:#fff;font-weight:700}.ghost{background:#f1efe9}
+.card label.f{display:block;font-size:13px;font-weight:700;color:#41525d;margin:14px 0 6px}
+.card select{background:#fff}
 .check{display:flex;gap:10px;align-items:center;padding:8px 4px;font-size:14.5px}
 .toast{position:fixed;left:50%;bottom:26px;transform:translateX(-50%);background:#16233f;color:#fff;
   border-radius:999px;padding:12px 22px;font-size:14px;display:none;z-index:70;box-shadow:0 14px 34px rgba(0,0,0,.3)}
@@ -121,6 +124,7 @@ main{flex:1;display:flex;flex-direction:column;min-width:0;
 <script>
 let state = { accounts: [], activeId: null, theme: 'dark', statusMap: {} };
 const $ = id => document.getElementById(id);
+const serviceLabel = a => ({ muse: 'Muse', gemini: 'Gemini', claude: 'Claude', chatgpt: 'ChatGPT', lainnya: 'Lainnya' }[a.service || 'muse'] || 'Lainnya');
 const stateText = s => ({ approval: 'Menunggu persetujuanmu', working: 'Sedang bekerja', done: 'Selesai, ada hasil baru', idle: 'Siap' }[s] || 'Siap');
 function fmtTime(ts) {
   if (!ts) return '';
@@ -151,12 +155,17 @@ function render() {
       '<div class="right"><div class="time"></div><div class="badgeWrap"></div></div>';
     const ava = row.querySelector('.ava');
     ava.style.background = 'linear-gradient(145deg,' + a.color + ',' + a.color + 'bb)';
-    ava.textContent = a.icon || a.name.charAt(0);
+    if (a.iconImg) {
+      const ph = document.createElement('img'); ph.className = 'ph'; ph.src = a.iconImg; ph.alt = '';
+      ava.appendChild(ph);
+    } else ava.textContent = a.icon || a.name.charAt(0);
     const dot = document.createElement('i'); dot.className = 'dot'; dot.style.background = dotColor;
     ava.appendChild(dot);
     row.querySelector('.name').textContent = a.name;
     const desc = row.querySelector('.desc');
-    desc.textContent = stateText(s.state) + (s.quota ? ' · ' + s.quota : '');
+    desc.textContent = ((a.service || 'muse') === 'muse'
+      ? stateText(s.state) + (s.quota ? ' · ' + s.quota : '')
+      : serviceLabel(a) + ' · Siap');
     if (s.state === 'approval') desc.classList.add('hot');
     const time = row.querySelector('.time');
     time.textContent = fmtTime(s.lastActivity);
@@ -177,10 +186,15 @@ function render() {
   if (active) {
     const s = state.statusMap[active.id] || {};
     $('topAva').style.background = 'linear-gradient(145deg,' + active.color + ',' + active.color + 'bb)';
-    $('topAva').textContent = active.icon || active.name.charAt(0);
+    $('topAva').innerHTML = '';
+    if (active.iconImg) {
+      const ph = document.createElement('img'); ph.className = 'ph'; ph.src = active.iconImg; ph.alt = '';
+      $('topAva').appendChild(ph);
+    } else $('topAva').textContent = active.icon || active.name.charAt(0);
     $('topName').textContent = active.name;
     const st = $('topStatus');
-    st.textContent = stateText(s.state);
+    st.textContent = (active.service || 'muse') === 'muse'
+      ? stateText(s.state) : serviceLabel(active) + ' · Siap';
     st.className = 'st' + (s.state === 'approval' ? ' hot' : '');
     $('topQuota').style.display = s.quota ? '' : 'none';
     $('topQuota').textContent = s.quota ? 'Kuota ' + s.quota : '';
@@ -195,7 +209,14 @@ function openMenu(e, a) {
   const item = (label, fn) => { const b = document.createElement('button'); b.textContent = label;
     b.onclick = ev => { ev.stopPropagation(); closeMenu(); fn(); }; menu.appendChild(b); };
   item('Edit nama akun', () => editModal('Edit nama akun', a.name, v => window.ruang.update(a.id, { name: v })));
-  item('Ganti ikon akun', () => editModal('Ikon akun (huruf atau emoji)', a.icon || '', v => window.ruang.update(a.id, { icon: v })));
+  item('Ganti ikon/foto…', async () => {
+    const r = await window.ruang.pickIcon(a.id);
+    toast(r === 'ok' ? 'Foto ' + a.name + ' diganti' : r === 'gagal' ? 'Gambar tidak terbaca, coba file lain' : 'Dibatalkan');
+  });
+  item('Ganti ikon huruf/emoji', () => editModal('Ikon akun (huruf atau emoji)', a.icon || '', v => window.ruang.update(a.id, { icon: v })));
+  if (a.iconImg) item('Kembalikan ke ikon huruf', async () => {
+    await window.ruang.clearIcon(a.id); toast('Ikon ' + a.name + ' kembali ke huruf');
+  });
   const colors = document.createElement('div'); colors.className = 'colors';
   for (const c of ['#2563eb','#1f9d72','#0e9594','#d64570','#e07b24','#7c5cff','#5b8c5a','#b8860b']) {
     const sw = document.createElement('span'); sw.className = 'sw'; sw.style.background = c;
@@ -229,7 +250,36 @@ function editModal(title, value, save) {
 $('search').oninput = render;
 $('home').onclick = () => { loading(); window.ruang.home(); };
 $('reload').onclick = () => { loading(); window.ruang.reload(); };
-$('add').onclick = () => editModal('Nama akun baru', '', v => window.ruang.add(v));
+$('add').onclick = () => {
+  showModal('<h3>Tambah akun</h3>' +
+    '<label class="f">Layanan</label>' +
+    '<select id="svcSel">' +
+    '<option value="muse">Muse</option>' +
+    '<option value="gemini">Gemini</option>' +
+    '<option value="claude">Claude</option>' +
+    '<option value="chatgpt">ChatGPT</option>' +
+    '<option value="lainnya">Lainnya (alamat bebas)</option>' +
+    '</select>' +
+    '<div id="urlWrap" style="display:none"><label class="f">Alamat situs</label>' +
+    '<input type="text" id="urlInput" placeholder="contoh: perplexity.ai"></div>' +
+    '<label class="f">Nama akun</label>' +
+    '<input type="text" id="nameInput" maxlength="40" placeholder="contoh: Gemini utama">' +
+    '<p style="font-size:13px;color:#6d6d7a;margin-top:12px;line-height:1.6">Akun baru terbuka di situs resmi layanannya dengan sesi login terpisah. Login seperti biasa di sana, kata sandimu tidak disimpan aplikasi. Boleh menambah beberapa akun untuk layanan yang sama.</p>' +
+    '<div class="row"><button class="ghost" id="cancelBtn">Batal</button>' +
+    '<button class="primary" id="saveBtn">Tambah akun</button></div>');
+  const sel = $('svcSel');
+  sel.onchange = () => { $('urlWrap').style.display = sel.value === 'lainnya' ? 'block' : 'none'; };
+  $('nameInput').focus();
+  $('cancelBtn').onclick = hideModal;
+  $('saveBtn').onclick = async () => {
+    const name = $('nameInput').value.trim();
+    if (!name) { toast('Isi nama akun dulu'); return; }
+    if (sel.value === 'lainnya' && !$('urlInput').value.trim()) { toast('Isi alamat situsnya dulu'); return; }
+    const r = await window.ruang.add(name, sel.value, $('urlInput').value.trim());
+    if (r === 'ok') { hideModal(); loading(); toast('Akun ' + name + ' ditambahkan, silakan login'); }
+    else toast('Alamat situs tidak valid, periksa lagi');
+  };
+};
 const toggleTheme = () => window.ruang.toggleTheme();
 const makeShortcut = async () => {
   const r = await window.ruang.makeShortcut();
@@ -244,7 +294,7 @@ const importSettings = async () => {
   toast(r === 'ok' ? 'Pengaturan diimpor' : r === 'gagal' ? 'File cadangan tidak terbaca' : 'Impor dibatalkan');
 };
 const openBroadcast = () => {
-  const checks = state.accounts.map(a =>
+  const checks = state.accounts.filter(a => (a.service || 'muse') === 'muse').map(a =>
     '<label class="check"><input type="checkbox" value="' + a.id + '"> ' + a.name + '</label>').join('');
   showModal('<h3>Broadcast tugas</h3>' + checks +
     '<textarea id="bcText" placeholder="Tulis tugas yang sama untuk akun terpilih…" style="margin-top:12px"></textarea>' +
