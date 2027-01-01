@@ -1,0 +1,295 @@
+<!doctype html>
+<html lang="id"><head><meta charset="utf-8"><style>
+*{box-sizing:border-box;font-family:Inter,system-ui,sans-serif;margin:0}
+body{height:100vh;display:flex;overflow:hidden;background:#f6f5f2;color:#1b1b24}
+aside{width:372px;flex:none;display:flex;flex-direction:column;padding:24px 0 18px;
+  background:linear-gradient(175deg,#141d33 0%,#101828 55%,#16233f 100%);color:#fff}
+body.light aside{background:linear-gradient(175deg,#eef2fb,#e3ebfa);color:#16233f}
+.head{padding:0 24px 16px;display:flex;align-items:center;gap:13px}
+.logo{width:44px;height:44px;border-radius:14px;background:linear-gradient(145deg,#2563eb,#1d4ed8);color:#fff;
+  display:flex;align-items:center;justify-content:center;font-size:24px;font-weight:800;font-style:italic}
+.head h1{font-size:18px}.head p{font-size:12.5px;opacity:.65;margin-top:2px}
+.search{margin:2px 18px 14px;background:rgba(127,150,200,.14);border:1px solid rgba(127,150,200,.22);
+  border-radius:13px;padding:11px 15px;font-size:14px;color:inherit;outline:none;width:calc(100% - 36px)}
+#list{flex:1;overflow-y:auto;padding-bottom:6px}
+.acc{display:flex;gap:13px;align-items:center;padding:13px 16px;border-radius:16px;margin:0 10px 4px;cursor:pointer}
+.acc:hover{background:rgba(96,165,250,.12)}
+.acc.active{background:linear-gradient(90deg,rgba(37,99,235,.34),rgba(37,99,235,.12));
+  box-shadow:inset 0 0 0 1px rgba(96,165,250,.55)}
+.ava{position:relative;width:50px;height:50px;border-radius:16px;color:#fff;flex:none;
+  display:flex;align-items:center;justify-content:center;font-size:21px;font-weight:800}
+.dot{position:absolute;right:-3px;bottom:-3px;width:13px;height:13px;border-radius:50%;border:3px solid #101828}
+body.light .dot{border-color:#e8eefb}
+.mid{flex:1;min-width:0}
+.name{font-size:15.5px;font-weight:700;white-space:nowrap;overflow:hidden;text-overflow:ellipsis}
+.desc{font-size:12.5px;opacity:.68;margin-top:3px;white-space:nowrap;overflow:hidden;text-overflow:ellipsis}
+.desc.hot{color:#f4c26b;opacity:1;font-weight:700}
+body.light .desc.hot{color:#b97a12}
+.right{text-align:right;flex:none}
+.time{font-size:12px;opacity:.55}.time.hot{color:#f4c26b;opacity:1;font-weight:700}
+.badge{display:inline-flex;align-items:center;justify-content:center;min-width:23px;height:23px;border-radius:999px;
+  color:#fff;font-size:12.5px;font-weight:800;padding:0 6px;margin-top:6px}
+.badge.warn{background:#f0a832}.badge.new{background:#22b573}
+.foot{display:flex;gap:9px;padding:12px 18px 0}
+.btn{flex:1;text-align:center;background:rgba(127,150,200,.16);border:0;color:inherit;border-radius:12px;
+  padding:11px 4px;font-size:13.5px;cursor:pointer;white-space:nowrap}
+.btn:hover{background:rgba(127,150,200,.28)}
+.btn.add{background:linear-gradient(145deg,#22b573,#15965e);color:#fff;font-weight:700}
+main{flex:1;display:flex;flex-direction:column;min-width:0;
+  background:radial-gradient(ellipse 700px 320px at 85% -6%,rgba(37,99,235,.13),transparent 65%),#f6f5f2}
+.top{height:72px;flex:none;background:rgba(255,255,255,.9);border-bottom:1px solid #e8e5de;
+  display:flex;align-items:center;gap:14px;padding:0 28px}
+.top .ava{width:46px;height:46px;font-size:20px}
+.top b{font-size:17px}.top .st{font-size:12.5px;color:#6d6d7a;margin-top:2px}
+.top .st.hot{color:#c47f17;font-weight:700}
+.chips{margin-left:auto;display:flex;gap:9px;align-items:center}
+.chip{background:#e3ecfd;color:#1d4ed8;border-radius:999px;padding:8px 15px;font-size:13px;font-weight:700}
+.chip.plain{background:#fff;border:1px solid #e2ded4;color:#1b1b24;font-weight:400;cursor:pointer}
+.empty{flex:1;display:flex;flex-direction:column;align-items:center;justify-content:center;text-align:center;padding:30px}
+.empty .big{font-size:150px;font-weight:800;font-style:italic;color:#c9d4e4;line-height:1}
+.empty h2{font-size:30px;font-weight:300;color:#41525d;margin-top:24px}
+.empty p{font-size:14.5px;color:#667781;margin-top:14px;line-height:1.7}
+.menu{position:fixed;z-index:50;background:#fff;color:#1b1b24;border-radius:14px;padding:8px;min-width:230px;
+  box-shadow:0 18px 44px rgba(20,24,40,.28);display:none}
+.menu button{display:block;width:100%;text-align:left;background:none;border:0;padding:10px 12px;border-radius:9px;
+  font-size:14px;cursor:pointer;color:inherit}
+.menu button:hover{background:#eef2fb}
+.menu .colors{display:flex;gap:8px;padding:8px 12px}
+.menu .sw{width:26px;height:26px;border-radius:50%;cursor:pointer;border:2px solid #fff;box-shadow:0 0 0 1px #ddd}
+.modal{position:fixed;inset:0;background:rgba(16,20,32,.5);display:none;align-items:center;justify-content:center;z-index:60}
+.card{background:#fff;border-radius:18px;padding:26px;width:520px;max-width:92vw;max-height:88vh;overflow:auto}
+.card h3{font-size:18px;margin-bottom:14px}
+.card input[type=text],.card textarea{width:100%;border:1px solid #ddd9cf;border-radius:11px;padding:11px 13px;font-size:14.5px}
+.card textarea{height:110px;resize:vertical}
+.card .row{display:flex;gap:10px;margin-top:18px;justify-content:flex-end}
+.card .row button{border:0;border-radius:999px;padding:11px 22px;font-size:14px;cursor:pointer}
+.primary{background:#2563eb;color:#fff;font-weight:700}.ghost{background:#f1efe9}
+.check{display:flex;gap:10px;align-items:center;padding:8px 4px;font-size:14.5px}
+.toast{position:fixed;left:50%;bottom:26px;transform:translateX(-50%);background:#16233f;color:#fff;
+  border-radius:999px;padding:12px 22px;font-size:14px;display:none;z-index:70;box-shadow:0 14px 34px rgba(0,0,0,.3)}
+.loading{position:fixed;top:84px;right:30px;background:#16233f;color:#fff;border-radius:999px;
+  padding:9px 18px;font-size:13.5px;display:none;z-index:40}
+.updatebar{position:fixed;left:18px;bottom:18px;width:336px;background:#1d2b4a;color:#fff;
+  border:1px solid rgba(96,165,250,.45);border-radius:16px;padding:14px 16px;display:none;z-index:65;
+  box-shadow:0 16px 40px rgba(8,12,24,.45);font-size:13.5px;line-height:1.55}
+.updatebar b{font-size:14.5px}
+.updatebar .row{display:flex;gap:9px;margin-top:11px}
+.updatebar button{border:0;border-radius:999px;padding:9px 16px;font-size:13px;cursor:pointer}
+.updatebar .go{background:#22b573;color:#fff;font-weight:700}
+.updatebar .later{background:rgba(127,150,200,.22);color:#fff}
+</style></head><body>
+<aside>
+  <div class="head"><div class="logo">M</div>
+    <div><h1>Ruang Akun Muse</h1><p id="summary">Memuat akun…</p></div></div>
+  <input class="search" id="search" placeholder="Cari akun…">
+  <div id="list"></div>
+  <div class="foot">
+    <button class="btn" id="home">Beranda</button>
+    <button class="btn" id="reload">Muat ulang</button>
+    <button class="btn" id="broadcastBtn">Broadcast</button>
+    <button class="btn add" id="add">+ Akun</button>
+  </div>
+  <div class="foot">
+    <button class="btn" id="themeBtn">Tema terang</button>
+    <button class="btn" id="shortcutBtn">Pintasan desktop</button>
+    <button class="btn" id="exportBtn">Cadangan</button>
+    <button class="btn" id="importBtn">Impor</button>
+  </div>
+</aside>
+<main>
+  <div class="top" id="topbar" style="visibility:hidden">
+    <div class="ava" id="topAva">M</div>
+    <div><b id="topName">—</b><div class="st" id="topStatus">—</div></div>
+    <div class="chips">
+      <span class="chip" id="topQuota" style="display:none"></span>
+      <span class="chip plain" id="topReset" style="display:none"></span>
+    </div>
+  </div>
+  <div class="empty" id="empty">
+    <div class="big">M</div>
+    <h2>Ruang Akun Muse</h2>
+    <p>Pilih satu akun di sebelah kiri untuk membuka room chat-nya.<br>
+    Lencana kuning berarti akun menunggu persetujuanmu,<br>
+    lencana hijau berarti ada hasil baru yang belum kamu lihat.</p>
+  </div>
+</main>
+<div class="menu" id="menu"></div>
+<div class="modal" id="modal"><div class="card" id="modalCard"></div></div>
+<div class="toast" id="toast"></div>
+<div class="loading" id="loading">Memuat…</div>
+<div class="updatebar" id="updatebar"></div>
+<script>
+let state = { accounts: [], activeId: null, theme: 'dark', statusMap: {} };
+const $ = id => document.getElementById(id);
+const stateText = s => ({ approval: 'Menunggu persetujuanmu', working: 'Sedang bekerja', done: 'Selesai, ada hasil baru', idle: 'Siap' }[s] || 'Siap');
+function fmtTime(ts) {
+  if (!ts) return '';
+  const d = new Date(ts), now = new Date();
+  const sameDay = d.toDateString() === now.toDateString();
+  const yest = new Date(now - 864e5).toDateString() === d.toDateString();
+  if (sameDay) return d.toLocaleTimeString('id-ID', { hour: '2-digit', minute: '2-digit' }).replace(':', '.');
+  if (yest) return 'Kemarin';
+  return d.toLocaleDateString('id-ID', { day: 'numeric', month: 'short' });
+}
+function toast(msg) { const t = $('toast'); t.textContent = msg; t.style.display = 'block';
+  setTimeout(() => t.style.display = 'none', 3600); }
+function loading() { const l = $('loading'); l.style.display = 'block';
+  setTimeout(() => l.style.display = 'none', 1600); }
+function render() {
+  document.body.className = state.theme === 'light' ? 'light' : '';
+  $('themeBtn').textContent = state.theme === 'dark' ? 'Tema terang' : 'Tema gelap';
+  const waiting = state.accounts.filter(a => (state.statusMap[a.id] || {}).state === 'approval').length;
+  $('summary').textContent = state.accounts.length + ' divisi' + (waiting ? ' · ' + waiting + ' menunggu persetujuan' : '');
+  const q = $('search').value.trim().toLowerCase();
+  const list = $('list'); list.innerHTML = '';
+  for (const a of state.accounts) {
+    if (q && !a.name.toLowerCase().includes(q)) continue;
+    const s = state.statusMap[a.id] || {};
+    const row = document.createElement('div');
+    row.className = 'acc' + (a.id === state.activeId ? ' active' : '');
+    const dotColor = s.state === 'approval' ? '#f0a832' : s.state === 'idle' || !s.state ? '#8b8fa3' : '#35d07f';
+    row.innerHTML = '<div class="ava"></div><div class="mid"><div class="name"></div><div class="desc"></div></div>' +
+      '<div class="right"><div class="time"></div><div class="badgeWrap"></div></div>';
+    const ava = row.querySelector('.ava');
+    ava.style.background = 'linear-gradient(145deg,' + a.color + ',' + a.color + 'bb)';
+    ava.textContent = a.icon || a.name.charAt(0);
+    const dot = document.createElement('i'); dot.className = 'dot'; dot.style.background = dotColor;
+    ava.appendChild(dot);
+    row.querySelector('.name').textContent = a.name;
+    const desc = row.querySelector('.desc');
+    desc.textContent = stateText(s.state) + (s.quota ? ' · ' + s.quota : '');
+    if (s.state === 'approval') desc.classList.add('hot');
+    const time = row.querySelector('.time');
+    time.textContent = fmtTime(s.lastActivity);
+    if (s.state === 'approval') time.classList.add('hot');
+    if (s.badge) {
+      const b = document.createElement('span');
+      b.className = 'badge ' + (s.badge === '!' ? 'warn' : 'new');
+      b.textContent = s.badge;
+      row.querySelector('.badgeWrap').appendChild(b);
+    }
+    row.onclick = () => { loading(); window.ruang.activate(a.id); };
+    row.oncontextmenu = e => { e.preventDefault(); openMenu(e, a); };
+    list.appendChild(row);
+  }
+  const active = state.accounts.find(a => a.id === state.activeId);
+  $('empty').style.display = active ? 'none' : 'flex';
+  $('topbar').style.visibility = active ? 'visible' : 'hidden';
+  if (active) {
+    const s = state.statusMap[active.id] || {};
+    $('topAva').style.background = 'linear-gradient(145deg,' + active.color + ',' + active.color + 'bb)';
+    $('topAva').textContent = active.icon || active.name.charAt(0);
+    $('topName').textContent = active.name;
+    const st = $('topStatus');
+    st.textContent = stateText(s.state);
+    st.className = 'st' + (s.state === 'approval' ? ' hot' : '');
+    $('topQuota').style.display = s.quota ? '' : 'none';
+    $('topQuota').textContent = s.quota ? 'Kuota ' + s.quota : '';
+    $('topReset').style.display = s.reset ? '' : 'none';
+    $('topReset').textContent = s.reset || '';
+  }
+}
+function closeMenu() { $('menu').style.display = 'none'; }
+document.addEventListener('click', closeMenu);
+function openMenu(e, a) {
+  const menu = $('menu'); menu.innerHTML = '';
+  const item = (label, fn) => { const b = document.createElement('button'); b.textContent = label;
+    b.onclick = ev => { ev.stopPropagation(); closeMenu(); fn(); }; menu.appendChild(b); };
+  item('Edit nama akun', () => editModal('Edit nama akun', a.name, v => window.ruang.update(a.id, { name: v })));
+  item('Ganti ikon akun', () => editModal('Ikon akun (huruf atau emoji)', a.icon || '', v => window.ruang.update(a.id, { icon: v })));
+  const colors = document.createElement('div'); colors.className = 'colors';
+  for (const c of ['#2563eb','#1f9d72','#0e9594','#d64570','#e07b24','#7c5cff','#5b8c5a','#b8860b']) {
+    const sw = document.createElement('span'); sw.className = 'sw'; sw.style.background = c;
+    sw.onclick = ev => { ev.stopPropagation(); closeMenu(); window.ruang.update(a.id, { color: c }); };
+    colors.appendChild(sw);
+  }
+  menu.appendChild(colors);
+  item('Zoom perbesar', () => window.ruang.update(a.id, { zoom: (a.zoom || 1) + 0.1 }));
+  item('Zoom perkecil', () => window.ruang.update(a.id, { zoom: (a.zoom || 1) - 0.1 }));
+  item('Zoom normal', () => window.ruang.update(a.id, { zoom: 1 }));
+  item('Cabut izin kamera/mikrofon/lokasi', async () => { await window.ruang.resetPermissions(a.id); toast('Izin ' + a.name + ' dicabut, akan ditanya lagi'); });
+  item('Hapus akun dari aplikasi', () => window.ruang.remove(a.id));
+  menu.style.display = 'block';
+  menu.style.left = Math.min(e.clientX, innerWidth - 250) + 'px';
+  menu.style.top = Math.min(e.clientY, innerHeight - 360) + 'px';
+}
+function showModal(html) { $('modalCard').innerHTML = html; $('modal').style.display = 'flex'; }
+function hideModal() { $('modal').style.display = 'none'; }
+$('modal').addEventListener('click', e => { if (e.target === $('modal')) hideModal(); });
+function editModal(title, value, save) {
+  showModal('<h3></h3><input type="text" id="editInput" maxlength="40">' +
+    '<div class="row"><button class="ghost" id="cancelBtn">Batal</button>' +
+    '<button class="primary" id="saveBtn">Simpan</button></div>');
+  $('modalCard').querySelector('h3').textContent = title;
+  const input = $('editInput'); input.value = value; input.focus(); input.select();
+  $('cancelBtn').onclick = hideModal;
+  const doSave = () => { const v = input.value.trim(); hideModal(); if (v) save(v); };
+  $('saveBtn').onclick = doSave;
+  input.onkeydown = e => { if (e.key === 'Enter') doSave(); if (e.key === 'Escape') hideModal(); };
+}
+$('search').oninput = render;
+$('home').onclick = () => { loading(); window.ruang.home(); };
+$('reload').onclick = () => { loading(); window.ruang.reload(); };
+$('add').onclick = () => editModal('Nama akun baru', '', v => window.ruang.add(v));
+$('themeBtn').onclick = () => window.ruang.toggleTheme();
+$('shortcutBtn').onclick = async () => {
+  const r = await window.ruang.makeShortcut();
+  toast(r === 'ok' ? 'Pintasan dibuat di desktop dan menu aplikasi' : 'Pintasan hanya bisa dibuat dari file AppImage');
+};
+$('exportBtn').onclick = async () => {
+  const r = await window.ruang.exportSettings();
+  if (r === 'ok') toast('Cadangan pengaturan tersimpan');
+};
+$('importBtn').onclick = async () => {
+  const r = await window.ruang.importSettings();
+  toast(r === 'ok' ? 'Pengaturan diimpor' : r === 'gagal' ? 'File cadangan tidak terbaca' : 'Impor dibatalkan');
+};
+$('broadcastBtn').onclick = () => {
+  const checks = state.accounts.map(a =>
+    '<label class="check"><input type="checkbox" value="' + a.id + '"> ' + a.name + '</label>').join('');
+  showModal('<h3>Broadcast tugas</h3>' + checks +
+    '<textarea id="bcText" placeholder="Tulis tugas yang sama untuk akun terpilih…" style="margin-top:12px"></textarea>' +
+    '<p style="font-size:13px;color:#6d6d7a;margin-top:10px;line-height:1.6">Pratinjau: teks ini akan ditulis ke kotak pesan tiap akun terpilih. Periksa dulu, lalu tekan Kirim. Kamu tetap bisa memeriksa tiap akun sebelum pesannya benar-benar terkirim di Muse.</p>' +
+    '<div class="row"><button class="ghost" id="cancelBtn">Batal</button>' +
+    '<button class="primary" id="sendBtn">Kirim ke akun terpilih</button></div>');
+  $('cancelBtn').onclick = hideModal;
+  $('sendBtn').onclick = async () => {
+    const ids = [...document.querySelectorAll('#modalCard input[type=checkbox]:checked')].map(c => c.value);
+    const text = $('bcText').value.trim();
+    if (!ids.length || !text) { toast('Pilih akun dan tulis tugasnya dulu'); return; }
+    hideModal(); loading();
+    const results = await window.ruang.broadcast(ids, text);
+    const ok = results.filter(r => r.ok).map(r => r.name);
+    const fail = results.filter(r => !r.ok).map(r => r.name);
+    toast('Tertulis di: ' + (ok.join(', ') || 'tidak ada') + (fail.length ? ' · gagal: ' + fail.join(', ') : ''));
+  };
+};
+window.ruang.onState(s => { state = s; render(); });
+let updateDismissed = false;
+window.ruang.onUpdateStatus(s => {
+  const bar = $('updatebar');
+  if (s.version) s.version = String(s.version).replace(/[^0-9A-Za-z.\-]/g, '');
+  if (s.state === 'checking') {
+    if (updateDismissed) return;
+    bar.innerHTML = 'Memeriksa pembaruan…';
+    bar.style.display = 'block';
+  } else if (s.state === 'downloading') {
+    if (updateDismissed) return;
+    bar.innerHTML = '<b>Pembaruan' + (s.version ? ' versi ' + s.version : '') + ' tersedia</b><br>' +
+      'Mengunduh di latar belakang' + (s.percent ? ' · ' + s.percent + '%' : '…');
+    bar.style.display = 'block';
+  } else if (s.state === 'downloaded') {
+    updateDismissed = false;
+    bar.innerHTML = '<b>Pembaruan versi ' + s.version + ' siap dipasang</b><br>' +
+      'Akun dan sesi loginmu tetap aman.' +
+      '<div class="row"><button class="go" id="updateGo">Mulai ulang untuk memperbarui</button>' +
+      '<button class="later" id="updateLater">Nanti</button></div>';
+    bar.style.display = 'block';
+    $('updateGo').onclick = () => window.ruang.installUpdate();
+    $('updateLater').onclick = () => { updateDismissed = true; bar.style.display = 'none'; };
+  } else {
+    bar.style.display = 'none';
+  }
+});
+render();
+</script></body></html>
