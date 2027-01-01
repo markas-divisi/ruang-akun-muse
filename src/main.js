@@ -1,4 +1,4 @@
-const { app, BrowserWindow, WebContentsView, session, ipcMain, shell, dialog, Notification } = require('electron');
+const { app, BrowserWindow, WebContentsView, session, ipcMain, shell, dialog } = require('electron');
 const fs = require('fs');
 const path = require('path');
 const os = require('os');
@@ -111,9 +111,20 @@ function activate(id) {
 }
 const SCRAPE = `(() => {
   const text = document.body ? document.body.innerText : '';
-  const approval = /(menunggu persetujuan|waiting for.*approval|setujui|izinkan|konfirmasi)/i.test(text)
-    && /(setujui|approve|izinkan|tolak|decline|deny)/i.test(text);
-  const working = /(sedang bekerja|working|thinking|berpikir|menjalankan)/i.test(text);
+  // Halaman login/kosong tidak pernah dianggap menunggu persetujuan:
+  // ada kolom kata sandi, atau tidak ada kotak pesan chat sama sekali.
+  const isLogin = !!document.querySelector('input[type="password"]')
+    || !document.querySelector('textarea, [contenteditable="true"]');
+  // Kartu persetujuan sungguhan punya tombol Setujui DAN Tolak yang
+  // benar-benar tampil sebagai tombol, bukan sekadar kata di teks halaman
+  // (halaman login memuat kata "izinkan/konfirmasi" sehingga pola lama palsu).
+  const buttons = Array.from(document.querySelectorAll('button, [role="button"]'))
+    .filter(el => el.offsetParent !== null || el.getClientRects().length)
+    .map(el => (el.innerText || el.textContent || '').trim().toLowerCase());
+  const hasApprove = buttons.some(b => /^(setujui|approve|izinkan|allow)$/.test(b));
+  const hasDecline = buttons.some(b => /^(tolak|decline|deny|jangan izinkan)$/.test(b));
+  const approval = !isLogin && hasApprove && hasDecline;
+  const working = !isLogin && /(sedang bekerja|working|thinking|berpikir|menjalankan)/i.test(text);
   const quotaMatch = text.match(/(\\d{1,3})\\s*%/);
   const resetMatch = text.match(/reset[^\\n]{0,40}/i);
   return { approval, working, quota: quotaMatch ? quotaMatch[1] + '%' : '', reset: resetMatch ? resetMatch[0].trim() : '' };
@@ -134,16 +145,8 @@ async function pollAccount(account) {
       state, badge, quota: r.quota || prev.quota || '', reset: r.reset || prev.reset || '',
       lastActivity: changed ? Date.now() : (prev.lastActivity || Date.now())
     };
-    if (state === 'approval' && prev.state !== 'approval' && Notification.isSupported()) {
-      const n = new Notification({ title: 'Ruang Akun Muse', body: account.name + ' menunggu persetujuanmu' });
-      n.on('click', () => { if (win) { win.show(); win.focus(); } activate(account.id); });
-      n.show();
-    }
-    if (state === 'done' && prev.state === 'working' && account.id !== activeId && Notification.isSupported()) {
-      const n = new Notification({ title: 'Ruang Akun Muse', body: account.name + ' selesai, ada hasil baru' });
-      n.on('click', () => { if (win) { win.show(); win.focus(); } activate(account.id); });
-      n.show();
-    }
+    // Notifikasi laptop dihapus atas permintaan pengguna; tanda cukup
+    // lewat lencana kuning/hijau dan status di panel kiri.
     if (changed) sendState();
   } catch (_) {}
 }
