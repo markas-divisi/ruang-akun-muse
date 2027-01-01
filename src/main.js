@@ -204,8 +204,11 @@ const SCRAPE = `(() => {
   const hasDecline = buttons.some(b => /^(tolak|decline|deny|jangan izinkan)$/.test(b));
   const approval = !isLogin && hasApprove && hasDecline;
   const working = !isLogin && /(sedang bekerja|working|thinking|berpikir|menjalankan)/i.test(text);
-  const quotaMatch = text.match(/(\\d{1,3})\\s*%/);
-  const resetMatch = text.match(/reset[^\\n]{0,40}/i);
+  // Angka valid adalah persen terpakai pada kartu Penggunaan
+  // ("Paket gratis ... 35% digunakan"), bukan persen pertama di halaman
+  // (itu bisa persen konteks percakapan). Tanpa pola itu, kosong saja.
+  const quotaMatch = text.match(/(\\d{1,3})\\s*%\\s*(?:digunakan|used)/i);
+  const resetMatch = text.match(/(?:diatur ulang|reset|resets)[^\\n]{0,40}/i);
   return { approval, working, isLogin, quota: quotaMatch ? quotaMatch[1] + '%' : '', reset: resetMatch ? resetMatch[0].trim() : '' };
 })()`;
 async function pollAccount(account) {
