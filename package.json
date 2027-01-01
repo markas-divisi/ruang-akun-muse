@@ -3,9 +3,10 @@
   "dependencies": {
     "electron-updater": "^6.8.11"
   },
-  "description": "Pengelola banyak akun Muse dalam satu jendela, lokal saja, tanpa server perantara",
+  "description": "Pengelola banyak akun dalam satu jendela, lokal saja, tanpa server perantara",
   "license": "MIT",
   "main": "src/main.js",
   "name": "ruang-akun-muse",
-  "version": "0.3.4"
+  "version": "0.3.5",
+  "productName": "Ruang Kreatif"
 }
