@@ -1,4 +1,4 @@
-const { app, BrowserWindow, WebContentsView, session, ipcMain, shell, dialog } = require('electron');
+const { app, BrowserWindow, WebContentsView, session, ipcMain, shell, dialog, nativeImage } = require('electron');
 const fs = require('fs');
 const path = require('path');
 const os = require('os');
@@ -8,6 +8,45 @@ const os = require('os');
 app.setName('Ruang Kreatif');
 app.setPath('userData', path.join(app.getPath('appData'), 'ruang-akun-muse'));
 const HOME_URL = 'https://muse.ai';
+// Layanan AI yang bisa ditambah sebagai akun. Tiap akun membuka situs
+// resmi layanannya di sesi login terpisah; kata sandi tidak disimpan
+// aplikasi. Navigasi di domain layanan + halaman login terkait tetap di
+// dalam aplikasi, tautan keluar lain dibuka di browser bawaan.
+const SERVICES = {
+  muse:    { label: 'Muse',    url: 'https://muse.ai',
+             hosts: ['muse.ai', 'meta.com', 'facebook.com'] },
+  gemini:  { label: 'Gemini',  url: 'https://gemini.google.com',
+             hosts: ['gemini.google.com', 'google.com', 'googleusercontent.com', 'gstatic.com'] },
+  claude:  { label: 'Claude',  url: 'https://claude.ai',
+             hosts: ['claude.ai', 'anthropic.com', 'accounts.google.com'] },
+  chatgpt: { label: 'ChatGPT', url: 'https://chatgpt.com',
+             hosts: ['chatgpt.com', 'openai.com', 'accounts.google.com',
+                     'login.microsoftonline.com', 'appleid.apple.com'] },
+  lainnya: { label: 'Lainnya', url: '', hosts: [] }
+};
+const AUTH_HOSTS = ['accounts.google.com', 'login.microsoftonline.com', 'appleid.apple.com'];
+function accountUrl(a) {
+  if (a.url) return a.url;
+  const svc = SERVICES[a.service] || SERVICES.muse;
+  return svc.url || HOME_URL;
+}
+function hostAllowed(account, url) {
+  let host;
+  try { host = new URL(url).hostname.toLowerCase(); } catch (_) { return false; }
+  const svc = SERVICES[account.service] || SERVICES.muse;
+  const hosts = svc.hosts.slice();
+  if (account.service === 'lainnya' || !SERVICES[account.service]) {
+    try { hosts.push(new URL(accountUrl(account)).hostname.toLowerCase()); } catch (_) {}
+    hosts.push(...AUTH_HOSTS);
+  }
+  return hosts.some(h => host === h || host.endsWith('.' + h));
+}
+function normalizeAccount(a) {
+  const out = Object.assign({ icon: (a.name || '?').trim().charAt(0).toUpperCase(), zoom: 1 }, a);
+  if (!SERVICES[out.service]) out.service = out.url ? 'lainnya' : 'muse';
+  if (!out.url) out.url = SERVICES[out.service].url || HOME_URL;
+  return out;
+}
 const SIDEBAR = 372;
 const TOPBAR = 72;
 let win = null;
@@ -35,7 +74,7 @@ function loadConfig() {
     if (data.settings) settings = Object.assign(settings, data.settings);
   } catch (_) {}
   if (!accounts.length) accounts = DEFAULT_ACCOUNTS.slice();
-  accounts = accounts.map(a => Object.assign({ icon: (a.name || '?').trim().charAt(0).toUpperCase(), zoom: 1 }, a));
+  accounts = accounts.map(normalizeAccount);
 }
 function saveConfig() {
   fs.mkdirSync(path.dirname(configPath()), { recursive: true });
@@ -50,9 +89,22 @@ function orderedAccounts() {
   };
   return accounts.slice().sort((x, y) => rank(x) - rank(y));
 }
+const iconCache = {};
+function iconDataUrl(account) {
+  if (!account.iconImage) return '';
+  const file = path.join(app.getPath('userData'), 'icons', account.iconImage);
+  try {
+    const mtime = fs.statSync(file).mtimeMs;
+    if (!iconCache[account.id] || iconCache[account.id].mtime !== mtime) {
+      iconCache[account.id] = { mtime, data: 'data:image/png;base64,' + fs.readFileSync(file).toString('base64') };
+    }
+    return iconCache[account.id].data;
+  } catch (_) { return ''; }
+}
 function sendState() {
   if (!win) return;
-  win.webContents.send('state', { accounts: orderedAccounts(), activeId, theme: settings.theme, statusMap });
+  const accountsOut = orderedAccounts().map(a => Object.assign({}, a, { iconImg: iconDataUrl(a) }));
+  win.webContents.send('state', { accounts: accountsOut, activeId, theme: settings.theme, statusMap });
 }
 function layout() {
   if (!win) return;
@@ -94,13 +146,19 @@ function ensureView(account) {
   const view = new WebContentsView({ webPreferences: { session: ses, contextIsolation: true, nodeIntegration: false, sandbox: true } });
   view.webContents.setZoomFactor(account.zoom || 1);
   view.webContents.setWindowOpenHandler(({ url }) => {
-    if (/^https:\/\/(muse\.ai|.*\.meta\.com|.*\.facebook\.com)\//.test(url)) view.webContents.loadURL(url);
-    else shell.openExternal(url);
+    if (/^https?:\/\//.test(url) && hostAllowed(account, url)) view.webContents.loadURL(url);
+    else if (/^https?:\/\//.test(url)) shell.openExternal(url);
     return { action: 'deny' };
+  });
+  view.webContents.on('will-navigate', (e, url) => {
+    if (/^https?:\/\//.test(url) && !hostAllowed(account, url)) {
+      e.preventDefault();
+      shell.openExternal(url);
+    }
   });
   view.webContents.on('did-navigate', () => { touch(account.id); sendState(); });
   view.webContents.on('did-finish-load', () => { touch(account.id); pollAccount(account); });
-  view.webContents.loadURL(HOME_URL);
+  view.webContents.loadURL(accountUrl(account));
   win.contentView.addChildView(view);
   views.set(account.id, view);
   return view;
@@ -136,6 +194,14 @@ const SCRAPE = `(() => {
 async function pollAccount(account) {
   const view = views.get(account.id);
   if (!view) return;
+  // Status/kuota/reset/lencana persetujuan khusus akun Muse. Layanan
+  // lain hanya status dasar jujur, tanpa tanda yang bisa palsu.
+  if ((account.service || 'muse') !== 'muse') {
+    const prev = statusMap[account.id] || {};
+    statusMap[account.id] = { state: 'idle', badge: '', quota: '', reset: '',
+      lastActivity: prev.lastActivity || Date.now() };
+    return;
+  }
   try {
     const r = await view.webContents.executeJavaScript(SCRAPE, true);
     const prev = statusMap[account.id] || { state: 'idle', badge: '', lastActivity: Date.now() };
@@ -191,25 +257,48 @@ function createWindow() {
 
 ipcMain.on('activate', (_e, id) => activate(id));
 ipcMain.on('reload', () => { const v = views.get(activeId); if (v) v.webContents.reload(); });
-ipcMain.on('home', () => { const v = views.get(activeId); if (v) v.webContents.loadURL(HOME_URL); });
+ipcMain.on('home', () => {
+  const v = views.get(activeId);
+  const acc = accounts.find(a => a.id === activeId);
+  if (v && acc) v.webContents.loadURL(accountUrl(acc));
+});
 ipcMain.on('toggle-theme', () => {
   settings.theme = settings.theme === 'dark' ? 'light' : 'dark';
   saveConfig(); sendState();
 });
-ipcMain.handle('add-account', async (_e, name) => {
+ipcMain.handle('add-account', async (_e, name, service, rawUrl) => {
   const clean = String(name || '').trim().slice(0, 40);
-  if (!clean) return;
+  if (!clean) return 'nama-kosong';
+  const svcKey = SERVICES[service] ? service : 'muse';
+  let url = SERVICES[svcKey].url;
+  if (svcKey === 'lainnya') {
+    let input = String(rawUrl || '').trim();
+    if (!input) return 'alamat-kosong';
+    if (!/^https?:\/\//i.test(input)) input = 'https://' + input;
+    try {
+      const u = new URL(input);
+      if (!u.hostname.includes('.')) return 'alamat-tidak-valid';
+      url = u.href;
+    } catch (_) { return 'alamat-tidak-valid'; }
+  }
   const id = 'akun-' + Date.now().toString(36);
   const colors = ['#2563eb', '#1f9d72', '#e07b24', '#d64570', '#0e9594', '#7c5cff'];
-  accounts.push({ id, name: clean, color: colors[accounts.length % colors.length], icon: clean.charAt(0).toUpperCase(), zoom: 1 });
+  const svcColors = { gemini: '#4285f4', claude: '#d97757', chatgpt: '#10a37f' };
+  accounts.push({ id, name: clean, service: svcKey, url,
+    color: svcColors[svcKey] || colors[accounts.length % colors.length],
+    icon: clean.charAt(0).toUpperCase(), zoom: 1 });
   saveConfig(); ensureView(accounts[accounts.length - 1]); activate(id);
+  return 'ok';
 });
 ipcMain.handle('update-account', async (_e, id, patch) => {
   const acc = accounts.find(a => a.id === id);
   if (!acc) return;
   if (patch.name) acc.name = String(patch.name).trim().slice(0, 40) || acc.name;
   if (patch.color) acc.color = patch.color;
-  if (patch.icon) acc.icon = String(patch.icon).trim().slice(0, 2) || acc.icon;
+  if (patch.icon) {
+    acc.icon = String(patch.icon).trim().slice(0, 2) || acc.icon;
+    delete acc.iconImage; delete iconCache[id];
+  }
   if (patch.zoom) {
     acc.zoom = Math.min(1.6, Math.max(0.6, patch.zoom));
     const v = views.get(id); if (v) v.webContents.setZoomFactor(acc.zoom);
@@ -228,10 +317,46 @@ ipcMain.handle('remove-account', async (_e, id) => {
   const view = views.get(id);
   if (view) { win.contentView.removeChildView(view); view.webContents.close(); views.delete(id); }
   await session.fromPartition('persist:akun-' + id).clearStorageData();
+  try { fs.unlinkSync(path.join(app.getPath('userData'), 'icons', id + '.png')); } catch (_) {}
   accounts = accounts.filter(a => a.id !== id);
   delete statusMap[id];
   if (activeId === id) activeId = null;
   saveConfig(); layout(); sendState();
+});
+ipcMain.handle('pick-icon', async (_e, id) => {
+  const acc = accounts.find(a => a.id === id);
+  if (!acc) return 'gagal';
+  const picked = dialog.showOpenDialogSync(win, {
+    title: 'Pilih foto/ikon untuk ' + acc.name,
+    filters: [{ name: 'Gambar', extensions: ['png', 'jpg', 'jpeg', 'webp', 'gif', 'bmp'] }],
+    properties: ['openFile']
+  });
+  if (!picked || !picked.length) return 'batal';
+  try {
+    let img = nativeImage.createFromPath(picked[0]);
+    if (img.isEmpty()) return 'gagal';
+    // Salin + kecilkan ke folder data aplikasi agar file asli dipindah
+    // atau dihapus tidak merusak ikon, dan terbawa antar pembaruan.
+    const size = img.getSize();
+    const side = Math.min(size.width, size.height);
+    img = img.crop({ x: Math.floor((size.width - side) / 2), y: Math.floor((size.height - side) / 2), width: side, height: side })
+             .resize({ width: 256, height: 256 });
+    const dir = path.join(app.getPath('userData'), 'icons');
+    fs.mkdirSync(dir, { recursive: true });
+    const name = id + '.png';
+    fs.writeFileSync(path.join(dir, name), img.toPNG());
+    acc.iconImage = name;
+    delete iconCache[id];
+    saveConfig(); sendState();
+    return 'ok';
+  } catch (_) { return 'gagal'; }
+});
+ipcMain.handle('clear-icon', async (_e, id) => {
+  const acc = accounts.find(a => a.id === id);
+  if (!acc) return;
+  delete acc.iconImage; delete iconCache[id];
+  try { fs.unlinkSync(path.join(app.getPath('userData'), 'icons', id + '.png')); } catch (_) {}
+  saveConfig(); sendState();
 });
 ipcMain.handle('reset-permissions', async (_e, id) => {
   for (const k of Object.keys(settings.permissions)) if (k.startsWith(id + ':')) delete settings.permissions[k];
@@ -252,7 +377,7 @@ ipcMain.handle('import-settings', async () => {
   try {
     const data = JSON.parse(fs.readFileSync(picked[0], 'utf8'));
     if (Array.isArray(data.accounts) && data.accounts.length) {
-      accounts = data.accounts.map(a => Object.assign({ icon: 'M', zoom: 1 }, a));
+      accounts = data.accounts.map(normalizeAccount);
       if (data.theme) settings.theme = data.theme;
       activeId = null; saveConfig();
       for (const a of accounts) ensureView(a);
