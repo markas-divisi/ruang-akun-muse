@@ -1,42 +1,11 @@
 {
   "author": "Napoleon Galang",
-  "build": {
-    "appId": "id.napoleon.ruangakunmuse",
-    "artifactName": "Ruang-Akun-Muse-${version}.${ext}",
-    "files": [
-      "src/**",
-      "package.json"
-    ],
-    "linux": {
-      "category": "Network",
-      "target": [
-        "AppImage"
-      ]
-    },
-    "productName": "Ruang Akun Muse",
-    "publish": [
-      {
-        "owner": "markas-divisi",
-        "provider": "github",
-        "repo": "ruang-akun-muse"
-      }
-    ]
-  },
   "dependencies": {
     "electron-updater": "^6.8.11"
   },
   "description": "Pengelola banyak akun Muse dalam satu jendela, lokal saja, tanpa server perantara",
-  "devDependencies": {
-    "electron": "^45.8.3",
-    "electron-builder": "^26.18.0"
-  },
   "license": "MIT",
   "main": "src/main.js",
   "name": "ruang-akun-muse",
-  "scripts": {
-    "dist": "electron-builder --linux AppImage",
-    "dist:deb": "electron-builder --linux deb --publish never",
-    "start": "electron ."
-  },
-  "version": "0.3.0"
+  "version": "0.3.1"
 }
