@@ -1,12 +1,12 @@
-# Ruang Akun Muse
+# Ruang Kreatif
 
-Aplikasi desktop lokal untuk mengelola beberapa akun Muse dalam satu jendela, tanpa bolak-balik logout-login. Daftar akun di sebelah kiri, room chat akun terpilih di sebelah kanan, mirip sistem WhatsApp Web tetapi dengan wajah sendiri.
+Aplikasi desktop lokal untuk mengelola beberapa akun dalam satu jendela, tanpa bolak-balik logout-login. Daftar akun di sebelah kiri, room chat akun terpilih di sebelah kanan, mirip sistem WhatsApp Web tetapi dengan wajah sendiri.
 
 Dibuat dengan Electron (mesin Chromium yang sama dengan Chrome) untuk Linux.
 
 ## Fitur
 
-- Banyak akun Muse dalam satu jendela, klik nama akun untuk berpindah room.
+- Banyak akun dalam satu jendela, klik nama akun untuk berpindah room.
 - Sesi login tiap akun terpisah dan tersimpan lokal, jadi tidak perlu login berulang.
 - Status tiap akun: siap, sedang bekerja, selesai, atau menunggu persetujuan.
 - Lencana kuning tanda seru untuk akun yang menunggu persetujuan, lencana hijau angka untuk hasil baru yang belum dilihat. Akun yang menunggu persetujuan naik ke posisi teratas.
@@ -25,8 +25,8 @@ Dibuat dengan Electron (mesin Chromium yang sama dengan Chrome) untuk Linux.
 - **Login hanya terjadi di halaman resmi [muse.ai](https://muse.ai).** Aplikasi ini tidak pernah melihat, membaca, atau menyimpan kata sandi pengguna.
 - **Sesi login tiap akun terpisah dan hanya tersimpan lokal** di komputer pengguna (folder data aplikasi, kira-kira `~/.config/ruang-akun-muse`). Sesi itu tidak pernah diunggah ke mana pun.
 - **Tanpa server perantara.** Tidak ada database online, akun aplikasi, atau telemetri. Aplikasi hanya berkomunikasi dengan muse.ai, dan memeriksa pembaruan ke GitHub Releases repo ini.
-- Isi chat, memori, file proyek, dan side chat tetap berada di komputer virtual tiap akun Muse; yang lokal hanya sesi login dan pengaturan aplikasi.
-- Persetujuan di dalam Muse tetap diklik sendiri oleh pengguna. Aplikasi ini tidak pernah menyetujui apa pun atas nama pengguna (tidak ada auto-approve).
+- Isi chat, memori, file proyek, dan side chat tetap berada di komputer virtual tiap akun; yang lokal hanya sesi login dan pengaturan aplikasi.
+- Persetujuan di dalam akun tetap diklik sendiri oleh pengguna. Aplikasi ini tidak pernah menyetujui apa pun atas nama pengguna (tidak ada auto-approve).
 - Tautan di luar Muse/Meta dibuka di browser bawaan sistem.
 - File pembaruan diverifikasi checksum-nya sebelum dipasang; pembaruan yang tidak cocok ditolak.
 
@@ -34,9 +34,9 @@ Batas yang perlu diketahui: siapa pun yang dapat membuka komputer dalam keadaan 
 
 ## Cara pasang (Linux)
 
-1. Unduh file `Ruang-Akun-Muse-<versi>.AppImage` dari halaman [Releases](https://github.com/markas-divisi/ruang-akun-muse/releases).
+1. Unduh file `Ruang-Kreatif.AppImage` dari halaman [Releases](https://github.com/markas-divisi/ruang-akun-muse/releases).
 2. Pindahkan ke folder pilihanmu, misalnya `~/Aplikasi`.
-3. Beri izin eksekusi: klik kanan file, Properti, tab Izin, centang "Eksekusi berkas sebagai program", atau jalankan `chmod +x Ruang-Akun-Muse-<versi>.AppImage`.
+3. Beri izin eksekusi: klik kanan file, Properti, tab Izin, centang "Eksekusi berkas sebagai program", atau jalankan `chmod +x Ruang-Kreatif.AppImage`.
 4. Klik dua kali file-nya. Pilih satu akun di sebelah kiri, lalu login di halaman resmi muse.ai yang tampil.
 5. Opsional: klik tombol "Pintasan desktop" di dalam aplikasi agar ada pintasan di desktop dan menu aplikasi.
 
