@@ -154,6 +154,7 @@ function createWindow() {
   win = new BrowserWindow({
     width: settings.window.width || 1400, height: settings.window.height || 900,
     minWidth: 980, minHeight: 620, title: 'Ruang Akun Muse',
+    icon: path.join(__dirname, 'icon.png'),
     webPreferences: { preload: path.join(__dirname, 'preload.js'), contextIsolation: true, nodeIntegration: false }
   });
   if (settings.window.maximized) win.maximize();
