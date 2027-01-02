@@ -15,6 +15,7 @@ contextBridge.exposeInMainWorld('ruang', {
   importSettings: () => ipcRenderer.invoke('import-settings'),
   makeShortcut: () => ipcRenderer.invoke('make-shortcut'),
   broadcast: (ids, text) => ipcRenderer.invoke('broadcast', ids, text),
+  onToast: (fn) => ipcRenderer.on('toast', (_e, m) => fn(m)),
   onUpdateStatus: (fn) => ipcRenderer.on('update-status', (_e, s) => fn(s)),
   installUpdate: () => ipcRenderer.send('install-update'),
   deactivate: () => ipcRenderer.send('deactivate'),
