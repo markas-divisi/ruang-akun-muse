@@ -174,8 +174,8 @@ function ensureView(account) {
     if (permission === 'notifications') return callback(true);
     askPermission(account, permission).then(callback).catch(() => callback(false));
   });
-  if (!downloadSessions.has(ses)) {
-    downloadSessions.add(ses);
+  if (!downloadSessions.has(account.id)) {
+    downloadSessions.add(account.id);
     ses.on('will-download', (_e, item) => {
       // Satu unduhan hanya boleh memunculkan satu dialog simpan.
       const now = Date.now();
