@@ -175,7 +175,7 @@ function ensureView(account) {
   view.webContents.setZoomFactor(account.zoom || 1);
   // Sebagian situs (mis. Claude) menampilkan halaman kosong untuk
   // identitas Electron; pakai identitas Chrome biasa.
-  view.webContents.setUserAgent('Mozilla/5.0 (X11; Linux x86_64) AppleWebKit/537.36 (KHTML, like Gecko) Chrome/140.0.0.0 Safari/537.36');
+  view.webContents.setUserAgent('Mozilla/5.0 (X11; Linux x86_64; rv:140.0) Gecko/20100101 Firefox/140.0');
   let retried = false;
   view.webContents.on('did-fail-load', (_e, code, _desc, _url, isMain) => {
     if (isMain && code !== -3 && !retried) {
