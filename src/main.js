@@ -170,6 +170,13 @@ async function askPermission(account, permission) {
 function ensureView(account) {
   if (views.has(account.id)) return views.get(account.id);
   const ses = session.fromPartition('persist:akun-' + account.id);
+  const lastClear = (config.cacheClearedAt || {})[account.id] || 0;
+  if (Date.now() - lastClear > 7 * 24 * 3600 * 1000) {
+    ses.clearCache().catch(() => {});
+    config.cacheClearedAt = config.cacheClearedAt || {};
+    config.cacheClearedAt[account.id] = Date.now();
+    saveConfig();
+  }
   ses.setPermissionRequestHandler((_wc, permission, callback) => {
     if (permission === 'notifications') return callback(true);
     askPermission(account, permission).then(callback).catch(() => callback(false));
@@ -233,9 +240,15 @@ function ensureView(account) {
   views.set(account.id, view);
   return view;
 }
+function sleepView(id) {
+  const view = views.get(id);
+  if (view) { try { win.contentView.removeChildView(view); } catch (e) {} try { view.webContents.close(); } catch (e) {} views.delete(id); }
+}
 function activate(id) {
   const acc = accounts.find(a => a.id === id);
   if (!acc) return;
+  // Paket ringan: hanya room yang dipakai yang hidup, sisanya tidur.
+  for (const otherId of Array.from(views.keys())) if (otherId !== id) sleepView(otherId);
   activeId = id;
   ensureView(acc);
   if (statusMap[id] && statusMap[id].state !== 'approval') statusMap[id].badge = '';
@@ -559,7 +572,7 @@ function ensureStableFileName() {
     }
   } catch (_) {}
 }
-ipcMain.on('deactivate', () => { activeId = null; layout(); sendState(); });
+ipcMain.on('deactivate', () => { activeId = null; for (const id of Array.from(views.keys())) sleepView(id); layout(); sendState(); });
 ipcMain.on('overlay', (_e, open) => { overlayOpen = !!open; layout(); });
 ipcMain.on('set-sidebar', (_e, w) => { settings.sidebar = Math.min(520, Math.max(280, Math.round(w))); saveConfig(); layout(); });
 ipcMain.on('set-icon-size', (_e, size) => { settings.iconSize = ['kecil','sedang','besar'].includes(size) ? size : 'sedang'; saveConfig(); sendState(); });
