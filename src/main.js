@@ -241,6 +241,7 @@ function ensureView(account) {
   return view;
 }
 function sleepView(id) {
+  if (statusMap[id] && statusMap[id].state === 'working') statusMap[id].state = 'idle';
   const view = views.get(id);
   if (view) { try { win.contentView.removeChildView(view); } catch (e) {} try { view.webContents.close(); } catch (e) {} views.delete(id); }
 }
@@ -279,7 +280,7 @@ const SCRAPE = `(async () => {
     const html = (el.innerHTML || '').toLowerCase();
     return html.includes('<rect') && /(stop|henti|square|kotak)/.test(html + ' ' + (el.className || ''));
   });
-  const working = !isLogin && (stopBtn || typing || spinner || stopIcon ||
+  const working = !isLogin && (stopBtn || typing || stopIcon ||
     /(sedang bekerja|sedang mengetik|sedang berpikir|working on|thinking|is working|menjalankan tugas)/i.test(text));
   return { approval, working, isLogin, quota: '', reset: '' };
 })()`;
