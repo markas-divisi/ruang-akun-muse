@@ -77,6 +77,7 @@ let win = null;
 let views = new Map();
 const downloadSessions = new Set();
 let lastDownloadAt = 0;
+let lastDownloadName = '';
 let accounts = [];
 let activeId = null;
 let settings = { theme: 'light', window: { width: 1400, height: 900 }, permissions: {}, sidebar: 372, iconSize: 'sedang' };
@@ -178,8 +179,9 @@ function ensureView(account) {
     ses.on('will-download', (_e, item) => {
       // Satu unduhan hanya boleh memunculkan satu dialog simpan.
       const now = Date.now();
-      if (now - lastDownloadAt < 1500) { item.cancel(); return; }
+      if (item.getFilename() === lastDownloadName && now - lastDownloadAt < 120000) { item.cancel(); return; }
       lastDownloadAt = now;
+      lastDownloadName = item.getFilename();
       const target = dialog.showSaveDialogSync(win, { defaultPath: path.join(app.getPath('downloads'), item.getFilename()) });
       if (target) item.setSavePath(target); else item.cancel();
     });
