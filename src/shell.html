@@ -422,6 +422,7 @@ document.addEventListener('mousemove', e => {
   window.ruang.setSidebar(w);
 });
 document.addEventListener('mouseup', () => dragging = false);
+window.ruang.onToast((m) => toast(m));
 window.ruang.onState(s => { state = s; render(); });
 let updateDismissed = false, manualCheck = false;
 window.ruang.onUpdateStatus(s => {
