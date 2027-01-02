@@ -178,10 +178,6 @@ function ensureView(account) {
     downloadSessions.add(account.id);
     ses.on('will-download', (_e, item) => {
       // Satu unduhan hanya boleh memunculkan satu dialog simpan.
-      const now = Date.now();
-      if (item.getFilename() === lastDownloadName && now - lastDownloadAt < 120000) { item.cancel(); return; }
-      lastDownloadAt = now;
-      lastDownloadName = item.getFilename();
       const target = dialog.showSaveDialogSync(win, { defaultPath: path.join(app.getPath('downloads'), item.getFilename()) });
       if (target) item.setSavePath(target); else item.cancel();
     });
