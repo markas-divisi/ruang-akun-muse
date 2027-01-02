@@ -170,11 +170,11 @@ async function askPermission(account, permission) {
 function ensureView(account) {
   if (views.has(account.id)) return views.get(account.id);
   const ses = session.fromPartition('persist:akun-' + account.id);
-  const lastClear = (config.cacheClearedAt || {})[account.id] || 0;
+  const lastClear = (settings.cacheClearedAt || {})[account.id] || 0;
   if (Date.now() - lastClear > 7 * 24 * 3600 * 1000) {
     ses.clearCache().catch(() => {});
-    config.cacheClearedAt = config.cacheClearedAt || {};
-    config.cacheClearedAt[account.id] = Date.now();
+    settings.cacheClearedAt = settings.cacheClearedAt || {};
+    settings.cacheClearedAt[account.id] = Date.now();
     saveConfig();
   }
   ses.setPermissionRequestHandler((_wc, permission, callback) => {
