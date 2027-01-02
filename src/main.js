@@ -180,9 +180,10 @@ function ensureView(account) {
       // Satu unduhan hanya boleh memunculkan satu dialog simpan.
       const now = Date.now();
       if (item.getFilename() === lastDownloadName && now - lastDownloadAt < 10000) { item.cancel(); return; }
+      lastDownloadAt = now;
+      lastDownloadName = item.getFilename();
       const target = dialog.showSaveDialogSync(win, { defaultPath: path.join(app.getPath('downloads'), item.getFilename()) });
       lastDownloadAt = Date.now();
-      lastDownloadName = item.getFilename();
       if (target) item.setSavePath(target); else item.cancel();
     });
   }
