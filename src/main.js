@@ -75,6 +75,8 @@ const SIDEBAR = 372;
 const TOPBAR = 72;
 let win = null;
 let views = new Map();
+const downloadSessions = new Set();
+let lastDownloadAt = 0;
 let accounts = [];
 let activeId = null;
 let settings = { theme: 'light', window: { width: 1400, height: 900 }, permissions: {}, sidebar: 372, iconSize: 'sedang' };
@@ -171,10 +173,17 @@ function ensureView(account) {
     if (permission === 'notifications') return callback(true);
     askPermission(account, permission).then(callback).catch(() => callback(false));
   });
-  ses.on('will-download', (_e, item) => {
-    const target = dialog.showSaveDialogSync(win, { defaultPath: path.join(app.getPath('downloads'), item.getFilename()) });
-    if (target) item.setSavePath(target); else item.cancel();
-  });
+  if (!downloadSessions.has(ses)) {
+    downloadSessions.add(ses);
+    ses.on('will-download', (_e, item) => {
+      // Satu unduhan hanya boleh memunculkan satu dialog simpan.
+      const now = Date.now();
+      if (now - lastDownloadAt < 1500) { item.cancel(); return; }
+      lastDownloadAt = now;
+      const target = dialog.showSaveDialogSync(win, { defaultPath: path.join(app.getPath('downloads'), item.getFilename()) });
+      if (target) item.setSavePath(target); else item.cancel();
+    });
+  }
   const view = new WebContentsView({ webPreferences: { session: ses, contextIsolation: true, nodeIntegration: false, sandbox: true } });
   view.webContents.setZoomFactor(account.zoom || 1);
   // Sebagian situs (mis. Claude) menampilkan halaman kosong untuk
