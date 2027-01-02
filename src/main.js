@@ -140,6 +140,10 @@ function layout() {
   for (const [id, view] of views) {
     view.setBounds({ x: sb, y: TOPBAR, width: Math.max(200, w - sb), height: Math.max(200, h - TOPBAR) });
     view.setVisible(id === activeId && !overlayOpen);
+    // Room latar belakang diturunkan laju gambarnya agar tidak
+    // membebani room yang sedang dipakai.
+    if (view.webContents && !view.webContents.isDestroyed())
+      view.webContents.setFrameRate(id === activeId ? 60 : 1);
   }
 }
 function touch(id) {
@@ -368,7 +372,7 @@ function createWindow() {
       }, 2500);
     }
   });
-  setInterval(pollAll, 6000);
+  setInterval(pollAll, 15000);
 }
 
 ipcMain.on('activate', (_e, id) => activate(id));
