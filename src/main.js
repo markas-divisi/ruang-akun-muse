@@ -177,14 +177,19 @@ function ensureView(account) {
   if (!downloadSessions.has(account.id)) {
     downloadSessions.add(account.id);
     ses.on('will-download', (_e, item) => {
-      // Satu unduhan hanya boleh memunculkan satu dialog simpan.
-      const now = Date.now();
-      if (item.getFilename() === lastDownloadName && now - lastDownloadAt < 10000) { item.cancel(); return; }
-      lastDownloadAt = now;
-      lastDownloadName = item.getFilename();
-      const target = dialog.showSaveDialogSync(win, { defaultPath: path.join(app.getPath('downloads'), item.getFilename()) });
-      lastDownloadAt = Date.now();
-      if (target) item.setSavePath(target); else item.cancel();
+      // Simpan langsung ke folder Unduhan tanpa dialog, nama unik bila sudah ada.
+      const dir = app.getPath('downloads');
+      let name = item.getFilename();
+      let target = path.join(dir, name);
+      if (fs.existsSync(target)) {
+        const ext = path.extname(name), base = name.slice(0, name.length - ext.length);
+        let i = 1;
+        while (fs.existsSync(target)) { target = path.join(dir, base + ' (' + i + ')' + ext); i++; }
+      }
+      item.setSavePath(target);
+      item.once('done', (_ev, state) => {
+        if (win && !win.isDestroyed()) win.webContents.send('toast', state === 'completed' ? 'Terunduh ke Unduhan: ' + path.basename(target) : 'Unduhan gagal: ' + path.basename(target));
+      });
     });
   }
   const view = new WebContentsView({ webPreferences: { session: ses, contextIsolation: true, nodeIntegration: false, sandbox: true } });
