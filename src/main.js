@@ -241,7 +241,15 @@ const SCRAPE = `(async () => {
     return /(hentikan|berhenti|stop|cancel generation|batalkan)/.test(label);
   });
   const typing = !!document.querySelector('[class*="typing" i], [class*="thinking" i], [data-testid*="typing" i], [aria-label*="mengetik" i], [aria-label*="typing" i]');
-  const working = !isLogin && (stopBtn || typing ||
+  // Tanda lain: pemutar (spinner) tampil, aria-busy, atau tombol
+  // berhenti berbentuk ikon kotak di dekat kotak pesan.
+  const spinner = Array.from(document.querySelectorAll('[class*="animate-spin" i], [class*="spinner" i], [aria-busy="true"]'))
+    .some(el => el.getClientRects().length);
+  const stopIcon = btnEls.some(el => {
+    const html = (el.innerHTML || '').toLowerCase();
+    return html.includes('<rect') && /(stop|henti|square|kotak)/.test(html + ' ' + (el.className || ''));
+  });
+  const working = !isLogin && (stopBtn || typing || spinner || stopIcon ||
     /(sedang bekerja|sedang mengetik|sedang berpikir|working on|thinking|is working|menjalankan tugas)/i.test(text));
   return { approval, working, isLogin, quota: '', reset: '' };
 })()`;
@@ -322,6 +330,7 @@ function createWindow() {
     }
   });
   setInterval(pollAll, 15000);
+  setInterval(() => { const a = accounts.find(x => x.id === activeId); if (a) pollAccount(a); }, 3000);
 }
 
 ipcMain.on('activate', (_e, id) => activate(id));
