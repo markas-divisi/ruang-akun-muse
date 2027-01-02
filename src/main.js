@@ -243,58 +243,7 @@ const SCRAPE = `(async () => {
   const typing = !!document.querySelector('[class*="typing" i], [class*="thinking" i], [data-testid*="typing" i], [aria-label*="mengetik" i], [aria-label*="typing" i]');
   const working = !isLogin && (stopBtn || typing ||
     /(sedang bekerja|sedang mengetik|sedang berpikir|working on|thinking|is working|menjalankan tugas)/i.test(text));
-  // Kuota: persen terpakai kartu Penggunaan. Teks itu hanya ada di
-  // halaman Penggunaan, jadi selain teks halaman, tanya data penggunaan
-  // yang sama yang dimuat situs (sumber daya jaringan halaman ini dan
-  // jalur data umum), memakai sesi login akun itu sendiri.
-  const allText = document.body ? document.body.textContent : '';
-  let quota = '';
-  const m = allText.match(/(\d{1,3})\s*%\s*(?:digunakan|used)/i);
-  if (m) quota = m[1] + '%';
-  if (!quota && window.__rkQuota && Date.now() - window.__rkQuotaAt < 60000) quota = window.__rkQuota;
-  if (!quota && !isLogin) {
-    const parse = (txt) => {
-      const mm = String(txt).match(/(\d{1,3})\s*%\s*(?:digunakan|used)/i);
-      if (mm) return mm[1] + '%';
-      try {
-        const walk = (o) => {
-          if (!o || typeof o !== 'object') return '';
-          for (const [k, v] of Object.entries(o)) {
-            if (typeof v === 'number' && /(percent|percentage|utilization|usage_ratio|used_ratio)/i.test(k)) {
-              const pct = v <= 1 ? Math.round(v * 100) : Math.round(v);
-              if (pct >= 0 && pct <= 100) return pct + '%';
-            }
-            const r = walk(v); if (r) return r;
-          }
-          return '';
-        };
-        return walk(JSON.parse(txt));
-      } catch (_) { return ''; }
-    };
-    const seen = new Set();
-    const urls = [];
-    try {
-      for (const e of performance.getEntriesByType('resource')) {
-        if (/(usage|subscription|billing|quota|allowance|credits)/i.test(e.name) && !seen.has(e.name)) {
-          seen.add(e.name); urls.push(e.name);
-        }
-      }
-    } catch (_) {}
-    for (const p of ['/api/usage','/api/subscription','/api/subscriptions','/api/billing/usage','/api/account/usage','/api/me/usage','/api/credits','/api/quota','/api/allowance','/api/subscription/status']) {
-      urls.push(location.origin + p);
-    }
-    for (const u of urls.slice(0, 14)) {
-      try {
-        const res = await fetch(u, { credentials: 'include', headers: { accept: 'application/json' } });
-        if (!res.ok) continue;
-        quota = parse(await res.text());
-        if (quota) break;
-      } catch (_) {}
-    }
-  }
-  if (quota) { window.__rkQuota = quota; window.__rkQuotaAt = Date.now(); }
-  const resetMatch = allText.match(/(?:diatur ulang|reset|resets)[^\n]{0,40}/i);
-  return { approval, working, isLogin, quota, reset: resetMatch ? resetMatch[0].trim() : '' };
+  return { approval, working, isLogin, quota: '', reset: '' };
 })()`;
 async function pollAccount(account) {
   const view = views.get(account.id);
