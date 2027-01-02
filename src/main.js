@@ -651,5 +651,10 @@ ipcMain.on('install-update', () => {
   if (autoUpdater) autoUpdater.quitAndInstall(false, true);
 });
 
-app.whenReady().then(() => { ensureStableFileName(); createWindow(); repairShortcuts(); setupAutoUpdate(); });
+if (!app.requestSingleInstanceLock()) {
+  app.quit();
+} else {
+  app.on('second-instance', () => { if (win) { if (win.isMinimized()) win.restore(); win.focus(); } });
+  app.whenReady().then(() => { ensureStableFileName(); createWindow(); repairShortcuts(); setupAutoUpdate(); });
+}
 app.on('window-all-closed', () => app.quit());
