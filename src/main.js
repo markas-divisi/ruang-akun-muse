@@ -173,6 +173,16 @@ function ensureView(account) {
   });
   const view = new WebContentsView({ webPreferences: { session: ses, contextIsolation: true, nodeIntegration: false, sandbox: true } });
   view.webContents.setZoomFactor(account.zoom || 1);
+  // Sebagian situs (mis. Claude) menampilkan halaman kosong untuk
+  // identitas Electron; pakai identitas Chrome biasa.
+  view.webContents.setUserAgent('Mozilla/5.0 (X11; Linux x86_64) AppleWebKit/537.36 (KHTML, like Gecko) Chrome/140.0.0.0 Safari/537.36');
+  let retried = false;
+  view.webContents.on('did-fail-load', (_e, code, _desc, _url, isMain) => {
+    if (isMain && code !== -3 && !retried) {
+      retried = true;
+      setTimeout(() => { if (view.webContents && !view.webContents.isDestroyed()) view.webContents.loadURL(accountUrl(account)); }, 1500);
+    }
+  });
   view.webContents.setWindowOpenHandler(({ url }) => {
     if (/^https?:\/\//.test(url) && hostAllowed(account, url)) view.webContents.loadURL(url);
     else if (/^https?:\/\//.test(url)) shell.openExternal(url);
