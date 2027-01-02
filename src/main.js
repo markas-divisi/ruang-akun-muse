@@ -362,11 +362,11 @@ function createWindow() {
 }
 
 ipcMain.on('activate', (_e, id) => activate(id));
-ipcMain.on('reload', () => { const v = views.get(activeId); if (v) v.webContents.reload(); });
+ipcMain.on('reload', () => { const v = views.get(activeId); if (v && v.webContents && !v.webContents.isDestroyed()) v.webContents.reload(); });
 ipcMain.on('home', () => {
   const v = views.get(activeId);
   const acc = accounts.find(a => a.id === activeId);
-  if (v && acc) v.webContents.loadURL(accountUrl(acc));
+  if (v && v.webContents && acc) v.webContents.loadURL(accountUrl(acc));
 });
 ipcMain.on('toggle-theme', () => {
   settings.theme = settings.theme === 'dark' ? 'light' : 'dark';
@@ -574,7 +574,7 @@ ipcMain.on('deactivate', () => { activeId = null; layout(); sendState(); });
 ipcMain.on('overlay', (_e, open) => { overlayOpen = !!open; layout(); });
 ipcMain.on('set-sidebar', (_e, w) => { settings.sidebar = Math.min(520, Math.max(280, Math.round(w))); saveConfig(); layout(); });
 ipcMain.on('set-icon-size', (_e, size) => { settings.iconSize = ['kecil','sedang','besar'].includes(size) ? size : 'sedang'; saveConfig(); sendState(); });
-ipcMain.on('reload-all', () => { for (const v of views.values()) v.webContents.reload(); });
+ipcMain.on('reload-all', () => { for (const v of views.values()) if (v && v.webContents && !v.webContents.isDestroyed()) v.webContents.reload(); });
 ipcMain.on('check-update', () => {
   if (!app.isPackaged || !autoUpdater) { sendUpdateStatus({ state: 'none' }); return; }
   sendUpdateStatus({ state: 'checking' });
